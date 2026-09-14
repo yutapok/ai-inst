@@ -32,14 +32,18 @@ Evaluate the implementation across these 5 vectors to ensure no deviation has oc
 All changes must be classified into one of the following:
 
 - **`NO_CHANGE`**
-  The implementation is completely contained within existing guardrails. No architectural documentation or structural changes are required.
+  The implementation is completely contained within existing guardrails. Proceed as is.
 - **`MINOR_UPDATE`**
-  The direction is valid, but documentation or minor code cleanup is lacking. This includes clarifying responsibility comments, light dependency fixes, or addressing non-structural discrepancies.
+  The direction is valid, but documentation or minor code cleanup is lacking. Clean up and proceed (in dagent environment, run `dagent task add` if needed).
 - **`STRUCTURAL_ADJUST`**
-  A change has occurred that cannot be explained by the current guardrails. It requires a boundary, responsibility, technology choice, or contract update to remain consistent.
+  A change has occurred that cannot be explained by the current guardrails. Breaks a boundary, responsibility, or contract. **[STOP]** Immediately halt autonomous modification.
+  - **通常環境 (`.dagent/` なし)**: Propose an ADR (Architecture Decision Record) in Markdown and wait for human approval.
+  - **dagent 連携環境 (`.dagent/` あり)**: Generate a Proposal YAML, execute `dagent apply --actor=agent` (Exit Code 3 for Pending status), and halt waiting for human approval (`dagent approve`).
 
 ## 3. Architecture Evolution
-If the classification is `STRUCTURAL_ADJUST`, the agent must **STOP** autonomous modification and propose an architecture evolution to the human. When doing so, you must always create or update an **ADR (Architecture Decision Record)** to leave a formal record of the reasoning behind the change.
+If the classification is `STRUCTURAL_ADJUST`, the agent must **STOP** autonomous modification and propose an architecture evolution to the human. When doing so:
+- In a normal standalone environment, create or update an **ADR (Architecture Decision Record)** to leave a formal record.
+- In a dagent-enabled environment (`.dagent/` detected), generate the `proposal.yaml` and submit it via `dagent apply --actor=agent` (Exit Code 3 Pending) rather than directly editing work graphs.
 
 Triggers that permit evolution include:
 - Performance pressure

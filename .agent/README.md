@@ -85,26 +85,24 @@ Your target project should now have the following structure at its root:
 your-project/
 ├── .agent/
 │   ├── rules.md
-│   ├── workflows/
-│   │   ├── mission.md
-│   │   ├── expand.md
-│   │   └── drift-check.md
 │   └── skills/
 │       ├── investigation/SKILL.md
-│       ├── cli-contract/SKILL.md
 │       ├── tracer-bullet/SKILL.md
 │       ├── test-first/SKILL.md
+│       ├── review/SKILL.md
+│       ├── architecture/SKILL.md
 │       ├── dead-code-cleanup/SKILL.md
-│       └── architecture/SKILL.md
+│       └── pre-commit-leak-review/SKILL.md
 └── (your project files...)
 ```
 
 ### Step 3: Start Antigravity
 Open the target project in Google Antigravity. The agent will automatically detect the `.agent/rules.md` file as its core system prompt.
 
-You can now start development by using the slash commands in the chat:
-- `/mission Create a new login feature`
-- `/expand`
-- `/drift-check`
+The agent operates under **常時作動コア（CLI契約・Drift判定）** and autonomously routes tasks through **4つの作戦モード（Playbook）**:
+- `Mode: InvestigationOnly`（調査・仕様確認: 事実確定のみで即座に完了）
+- `Mode: TracerSpike`（新技術検証: 最小E2E開通・契約固定）
+- `Mode: TDD_Expand`（機能実装・バグ修正: テスト先行・不変条件保護）
+- `Mode: PreCommitCleanup`（仕上げ・コミット準備: 不要コード刈り取り & 漏洩検査）
 
-Use the `dead-code-cleanup` skill after larger changes when the code works but now contains unused helpers, duplicate logic, or abstractions that no longer earn their keep.
+When `.dagent/` is present, it seamlessly integrates with `dagent` for task lifecycle tracking and Pending proposals on `STRUCTURAL_ADJUST`. When absent, it runs 100% standalone.

@@ -13,6 +13,37 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 class CodexContractIntegrationTests(unittest.TestCase):
     maxDiff = None
+    _encompassed_packages: set = set()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        super().tearDownClass()
+        if cls._encompassed_packages:
+            print("\n=== CLI Contract: Encompassed Packages Summary ===")
+            for pkg in sorted(cls._encompassed_packages):
+                print(f"  - {pkg}")
+            print("===================================================\n")
+
+    def report_scenario(
+        self,
+        scenario_id: str,
+        command: str,
+        packages: list,
+        given: str,
+        when: str,
+        then: str,
+    ) -> None:
+        for pkg in packages:
+            self._encompassed_packages.add(pkg)
+        pkgs_str = ", ".join(packages)
+        print(f"\n=== CLI Contract Execution ===")
+        print(f"[Scenario]: {scenario_id}")
+        print(f"[Command]: {command}")
+        print(f"[Encompassed Packages]: {pkgs_str}")
+        print(f"[GWT Scenario]:")
+        print(f"  Given: {given}")
+        print(f"  When:  {when}")
+        print(f"  Then:  {then}")
 
     def run_cmd(self, *args: str, env: Optional[Dict[str, str]] = None):
         proc = subprocess.run(
@@ -35,9 +66,18 @@ class CodexContractIntegrationTests(unittest.TestCase):
         self.assertIn(expected, content, f"{path} did not contain expected text: {expected}")
 
     def test_make_help_advertises_codex_targets(self) -> None:
-        print("=== CLI Contract Encompassed Packages ===")
-        print("Makefile")
+        # 1. Given: Makefile defines project targets and installation hooks
+        self.report_scenario(
+            scenario_id="SCN-001-MAKE-HELP",
+            command="make help",
+            packages=["Makefile"],
+            given="Makefile defines project targets and installation hooks",
+            when="Running 'make help' in repository root",
+            then="Standard installation targets for codex and antigravity are advertised",
+        )
+        # 2. When: Running 'make help'
         proc = self.run_cmd("make", "help")
+        # 3. Then: Advertised targets include codex and antigravity installers
         self.assertIn("make install-codex", proc.stdout)
         self.assertIn("make install-home-codex-core", proc.stdout)
         self.assertIn("make install-home-codex", proc.stdout)
@@ -46,15 +86,26 @@ class CodexContractIntegrationTests(unittest.TestCase):
         self.assertIn("make install-home-antigravity", proc.stdout)
 
     def test_install_codex_copies_required_contract_files(self) -> None:
-        print("=== CLI Contract Encompassed Packages ===")
-        print(".codex/AGENTS.md")
-        print(".codex/skills (Core 7)")
-        print(".codex/report-contract/README.md")
-        print(".codex/agents/*.toml")
+        # 1. Given: Clean destination directory and fresh installation target
+        self.report_scenario(
+            scenario_id="SCN-002-INSTALL-CODEX",
+            command="make install-codex DEST=<dest>",
+            packages=[
+                ".codex/AGENTS.md",
+                ".codex/skills (Core 7)",
+                ".codex/report-contract/README.md",
+                ".codex/agents/*.toml",
+            ],
+            given="Clean destination directory and fresh installation target",
+            when="Executing 'make install-codex DEST=<dest>'",
+            then="Target directory contains AGENTS.md, config.toml, Core 7 skills, report contracts, and agent definitions with zero obsolete skills",
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             dest = Path(tmpdir) / "dest"
             dest.mkdir()
+            # 2. When: Executing 'make install-codex'
             proc = self.run_cmd("make", "install-codex", f"DEST={dest}")
+            # 3. Then: Installation succeeds and verified contracts exist
             self.assertIn("Installation complete. Target project is now ready for Codex.", proc.stdout)
 
             codex_root = dest / ".codex"
@@ -113,15 +164,26 @@ class CodexContractIntegrationTests(unittest.TestCase):
             )
 
     def test_install_home_codex_variants_copy_expected_files(self) -> None:
-        print("=== CLI Contract Encompassed Packages ===")
-        print(".codex/skills")
-        print(".codex/agents")
-        print(".codex/report-contract")
+        # 1. Given: Isolated user HOME directory with optional stale legacy configurations
+        self.report_scenario(
+            scenario_id="SCN-003-INSTALL-HOME-CODEX-VARIANTS",
+            command="make install-home-codex-core && make install-home-codex",
+            packages=[
+                ".codex/skills",
+                ".codex/agents",
+                ".codex/report-contract",
+            ],
+            given="Isolated user HOME directory with optional stale legacy configurations",
+            when="Executing 'make install-home-codex-core' followed by 'make install-home-codex'",
+            then="Home .codex is configured with Core skills, config, agents, and report contracts without legacy obsolete files",
+        )
         with tempfile.TemporaryDirectory() as tmp_home:
             env = os.environ.copy()
             env["HOME"] = tmp_home
 
+            # 2. When: Running install-home-codex-core
             proc = self.run_cmd("make", "install-home-codex-core", env=env)
+            # 3. Then: Core files are installed without extras
             self.assertIn("Core home installation complete. Codex is now globally configured", proc.stdout)
 
             home_codex = Path(tmp_home) / ".codex"
@@ -143,7 +205,9 @@ class CodexContractIntegrationTests(unittest.TestCase):
             stale = Path(tmp_home) / ".codex"
             (stale / "agents").mkdir(parents=True)
             (stale / "agents" / "obsolete.txt").write_text("old")
+            # 2. When: Running full install-home-codex with stale files
             proc = self.run_cmd("make", "install-home-codex", env=env)
+            # 3. Then: Stale files are purged and full codex suite is installed
             self.assertIn("Home installation complete. Codex is now globally configured", proc.stdout)
 
             home_codex = Path(tmp_home) / ".codex"
@@ -157,13 +221,25 @@ class CodexContractIntegrationTests(unittest.TestCase):
             self.assertFalse((home_codex / "agents" / "obsolete.txt").exists())
 
     def test_install_antigravity_copies_rules_workflows_and_skills(self) -> None:
-        print("=== CLI Contract Encompassed Packages ===")
-        print(".antigravity/ANTIGRAVITY.md")
-        print(".antigravity/skills (Core 7)")
+        # 1. Given: Clean destination directory and antigravity runtime requirements
+        self.report_scenario(
+            scenario_id="SCN-004-INSTALL-ANTIGRAVITY",
+            command="make install-antigravity DEST=<dest>",
+            packages=[
+                ".antigravity/ANTIGRAVITY.md",
+                ".antigravity/skills (Core 7)",
+                "GEMINI.md",
+            ],
+            given="Clean destination directory and antigravity runtime requirements",
+            when="Executing 'make install-antigravity DEST=<dest>'",
+            then="Target directory contains ANTIGRAVITY.md, GEMINI.md, hooks.json, and Core 7 skills",
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             dest = Path(tmpdir) / "dest"
             dest.mkdir()
+            # 2. When: Running 'make install-antigravity'
             proc = self.run_cmd("make", "install-antigravity", f"DEST={dest}")
+            # 3. Then: Antigravity rules and Core 7 skills are installed
             self.assertIn("Installation complete. Target project is now ready for Antigravity.", proc.stdout)
 
             antigravity_root = dest / ".antigravity"
@@ -190,13 +266,26 @@ class CodexContractIntegrationTests(unittest.TestCase):
             )
 
     def test_install_home_antigravity_copies_global_skills(self) -> None:
-        print("=== CLI Contract Encompassed Packages ===")
-        print(".antigravity/skills")
+        # 1. Given: Isolated user HOME environment for global antigravity configuration
+        self.report_scenario(
+            scenario_id="SCN-005-INSTALL-HOME-ANTIGRAVITY",
+            command="make install-home-antigravity",
+            packages=[
+                ".antigravity/skills",
+                ".gemini/config",
+                ".gemini/antigravity-cli/skills",
+            ],
+            given="Isolated user HOME environment for global antigravity configuration",
+            when="Executing 'make install-home-antigravity'",
+            then="Global ~/.gemini/config and ~/.gemini/antigravity-cli are populated with skills, rules, and hooks",
+        )
         with tempfile.TemporaryDirectory() as tmp_home:
             env = os.environ.copy()
             env["HOME"] = tmp_home
 
+            # 2. When: Running 'make install-home-antigravity'
             proc = self.run_cmd("make", "install-home-antigravity", env=env)
+            # 3. Then: Global config directories receive rules and skills
             self.assertIn("Home installation complete. Antigravity is now globally configured with skills, rules, and hooks.", proc.stdout)
 
             home_gemini_config = Path(tmp_home) / ".gemini" / "config"
@@ -212,8 +301,15 @@ class CodexContractIntegrationTests(unittest.TestCase):
             self.assertFalse((home_gemini_cli / "skills" / "planner").exists())
 
     def test_cli_linter_detects_breaking_drift(self) -> None:
-        print("=== CLI Contract Encompassed Packages ===")
-        print("tools/cli_linter/lint_cli.py")
+        # 1. Given: Baseline CLI specification vs breaking and compatible modifications
+        self.report_scenario(
+            scenario_id="SCN-006-CLI-LINTER-DRIFT",
+            command="python3 tools/cli_linter/lint_cli.py --baseline <base> --current <curr>",
+            packages=["tools/cli_linter/lint_cli.py"],
+            given="Baseline CLI specification vs breaking and compatible modifications",
+            when="Running tools/cli_linter/lint_cli.py across breaking and non-breaking variations",
+            then="Breaking drift exits with code 1 with explicit flag/schema messages; compatible extension exits with code 0",
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             base_file = Path(tmpdir) / "baseline.json"
             curr_broken = Path(tmpdir) / "broken.json"
@@ -231,7 +327,7 @@ class CodexContractIntegrationTests(unittest.TestCase):
                 '{"name": "mycli", "flags": {"--env": {"required": false, "default": "dev"}, "--dry-run": {"required": false}}, "subcommands": {"deploy": {"flags": {"--force": {"required": false}}}}}'
             )
 
-            # Test broken contract -> exit code 1
+            # 2. When: Running linter on broken contract
             proc_fail = subprocess.run(
                 ["python3", "tools/cli_linter/lint_cli.py", "--baseline", str(base_file), "--current", str(curr_broken)],
                 cwd=REPO_ROOT,
@@ -239,10 +335,11 @@ class CodexContractIntegrationTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
+            # 3. Then: Fails with exit code 1 and specifies missing flag
             self.assertEqual(proc_fail.returncode, 1)
             self.assertIn("Flag removed: '--env'", proc_fail.stdout)
 
-            # Test compatible extension -> exit code 0
+            # 2. When: Running linter on compatible extension
             proc_pass = subprocess.run(
                 ["python3", "tools/cli_linter/lint_cli.py", "--baseline", str(base_file), "--current", str(curr_compat)],
                 cwd=REPO_ROOT,
@@ -250,6 +347,7 @@ class CodexContractIntegrationTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
+            # 3. Then: Passes with exit code 0
             self.assertEqual(proc_pass.returncode, 0)
             self.assertIn("New optional flag added: '--dry-run' (Compatible)", proc_pass.stdout)
 
@@ -296,6 +394,7 @@ class CodexContractIntegrationTests(unittest.TestCase):
                 }
             }))
 
+            # 2. When: Running linter on nested broken schema
             proc_nested = subprocess.run(
                 ["python3", "tools/cli_linter/lint_cli.py", "--baseline", str(base_nested), "--current", str(curr_nested_broken)],
                 cwd=REPO_ROOT,
@@ -303,12 +402,25 @@ class CodexContractIntegrationTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
+            # 3. Then: Fails and pinpoints removed property and type mutation
             self.assertEqual(proc_nested.returncode, 1)
             self.assertIn("[cluster node] Flag removed: '--zone'", proc_nested.stdout)
             self.assertIn("[cluster node] output_schema property removed: 'status'", proc_nested.stdout)
             self.assertIn("[cluster node] output_schema property 'id' type changed from 'string' to 'number'", proc_nested.stdout)
 
     def test_install_home_codex_preserves_reports_and_creates_backup(self) -> None:
+        # 1. Given: Pre-existing ~/.codex directory containing historical reports and configurations
+        self.report_scenario(
+            scenario_id="SCN-007-BACKUP-PRESERVATION",
+            command="make install-home-codex-core",
+            packages=[
+                ".codex/reports",
+                ".codex.backup.*",
+            ],
+            given="Pre-existing ~/.codex directory containing historical reports and configurations",
+            when="Executing 'make install-home-codex-core' over existing configuration",
+            then="Timestamped backup is created and historical reports are preserved without data loss",
+        )
         with tempfile.TemporaryDirectory() as tmp_home:
             env = os.environ.copy()
             env["HOME"] = tmp_home
@@ -320,8 +432,9 @@ class CodexContractIntegrationTests(unittest.TestCase):
             report_file = reports_dir / "session_log_001.jsonl"
             report_file.write_text('{"event": "task_completed"}')
 
-            # Run make install-home-codex-core
+            # 2. When: Run make install-home-codex-core
             proc = self.run_cmd("make", "install-home-codex-core", env=env)
+            # 3. Then: Backup created and reports preserved
             self.assertEqual(proc.returncode, 0)
             self.assertIn("Backing up existing", proc.stdout)
 
@@ -336,15 +449,27 @@ class CodexContractIntegrationTests(unittest.TestCase):
 
     def test_report_contract_schema_and_evidence_graph(self) -> None:
         """Verify report contract 2.0.0 schema, capability tiers, and verification levels."""
+        # 1. Given: Report contract specification 2.0.0 sample files and README
+        self.report_scenario(
+            scenario_id="SCN-008-REPORT-CONTRACT-SCHEMA",
+            command="verify .codex/report-contract schema 2.0.0 and samples",
+            packages=[
+                ".codex/report-contract",
+            ],
+            given="Report contract specification 2.0.0 sample files and README",
+            when="Validating schema version, capability tiers, and evidence verification levels",
+            then="Samples adhere to schema 2.0.0, valid capability tiers, valid evidence levels, and shareability guidelines",
+        )
         contract_dir = REPO_ROOT / ".codex" / "report-contract"
 
-        # Verify run-log.sample.jsonl
+        # 2. When: Reading and parsing run-log.sample.jsonl
         run_log_sample = contract_dir / "run-log.sample.jsonl"
         self.assertTrue(run_log_sample.is_file())
         with open(run_log_sample, "r", encoding="utf-8") as fp:
             line = fp.readline()
             data = json.loads(line)
 
+        # 3. Then: Schema and capability tiers strictly comply
         self.assertEqual(data.get("schema_version"), "2.0.0")
         facts = data.get("facts", {})
         self.assertIn(facts.get("capability_tier"), {"routine", "standard", "frontier"})
