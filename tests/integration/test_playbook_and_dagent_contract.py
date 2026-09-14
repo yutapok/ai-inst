@@ -26,6 +26,7 @@ TARGET_DOCS = [
     REPO_ROOT / "README.md",
     REPO_ROOT / ".antigravity" / "ANTIGRAVITY.md",
     REPO_ROOT / ".antigravity" / "GEMINI.md",
+    REPO_ROOT / ".claude" / "CLAUDE.md",
     REPO_ROOT / ".codex" / "AGENTS.md",
     REPO_ROOT / ".agent" / "rules.md",
 ]
@@ -40,6 +41,7 @@ PLAYBOOK_MODES = [
 ARCHITECTURE_SKILLS = [
     REPO_ROOT / ".agent" / "skills" / "architecture" / "SKILL.md",
     REPO_ROOT / ".antigravity" / "skills" / "architecture" / "SKILL.md",
+    REPO_ROOT / ".claude" / "skills" / "architecture" / "SKILL.md",
     REPO_ROOT / ".codex" / "skills" / "architecture" / "SKILL.md",
 ]
 
@@ -185,6 +187,7 @@ class PlaybookAndDagentContractTests(unittest.TestCase):
         tracer_skills = [
             REPO_ROOT / ".agent" / "skills" / "tracer-bullet" / "SKILL.md",
             REPO_ROOT / ".antigravity" / "skills" / "tracer-bullet" / "SKILL.md",
+            REPO_ROOT / ".claude" / "skills" / "tracer-bullet" / "SKILL.md",
             REPO_ROOT / ".codex" / "skills" / "tracer-bullet" / "SKILL.md",
         ]
         for skill_path in tracer_skills:
@@ -202,6 +205,7 @@ class PlaybookAndDagentContractTests(unittest.TestCase):
         test_first_skills = [
             REPO_ROOT / ".agent" / "skills" / "test-first" / "SKILL.md",
             REPO_ROOT / ".antigravity" / "skills" / "test-first" / "SKILL.md",
+            REPO_ROOT / ".claude" / "skills" / "test-first" / "SKILL.md",
             REPO_ROOT / ".codex" / "skills" / "test-first" / "SKILL.md",
         ]
         for skill_path in test_first_skills:

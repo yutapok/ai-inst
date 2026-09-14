@@ -1,7 +1,7 @@
-.PHONY: install install-codex install-home-codex install-home-codex-minimal install-home-codex-core help test eval install-antigravity install-home-antigravity
+.PHONY: install install-codex install-home-codex install-home-codex-minimal install-home-codex-core help test eval install-antigravity install-home-antigravity install-claude install-home-claude
 
 help:
-	@echo "Agentic Architecture Pattern - Antigravity & Codex Configurations"
+	@echo "Agentic Architecture Pattern - Antigravity, Claude Code & Codex Configurations"
 	@echo ""
 	@echo "Available Targets:"
 	@echo "  make test                                        - Runs integration contract tests"
@@ -9,6 +9,8 @@ help:
 	@echo "  make install              DEST=/path/to/project  - Installs default (.agent) configs (Core 7)"
 	@echo "  make install-antigravity  DEST=/path/to/project  - Installs Antigravity (.antigravity) configs"
 	@echo "  make install-home-antigravity                    - Installs Antigravity configs to Home (~/.gemini/config/ & ~/.gemini/antigravity-cli/)"
+	@echo "  make install-claude       DEST=/path/to/project  - Installs Claude Code (.claude) configs (Core 7)"
+	@echo "  make install-home-claude                         - Installs Claude Code configs to Home (~/.claude/)"
 	@echo "  make install-codex        DEST=/path/to/project  - Installs Codex (.codex) configs (Core 7)"
 	@echo "  make install-home-codex-core                     - Installs Codex core configs to Home (~/.codex/) with AGENTS.md + skills + report-contract"
 	@echo "  make install-home-codex                          - Installs Codex configs to Home (~/.codex/) with agents"
@@ -149,4 +151,38 @@ install-home-antigravity:
 	@cp -f .antigravity/GEMINI.md "$(HOME)/.gemini/config/"
 	@cp -f .antigravity/hooks.json "$(HOME)/.gemini/config/"
 	@echo "Home installation complete. Antigravity is now globally configured with skills, rules, and hooks."
+
+install-claude:
+	@if [ -z "$(DEST)" ]; then \
+		echo "Error: DEST variable is required."; \
+		echo "Usage: make install-claude DEST=/path/to/target/project"; \
+		exit 1; \
+	fi
+	@DEST_ABS=$$(realpath "$(DEST)" 2>/dev/null || echo ""); \
+	if [ -z "$$DEST_ABS" ]; then echo "Error: DEST path '$(DEST)' is not resolvable."; exit 1; fi; \
+	if [ -d "$$DEST_ABS/.claude" ] && [ -z "$(FORCE)" ]; then \
+		echo "Warning: $$DEST_ABS/.claude already exists. Use FORCE=1 to overwrite."; exit 1; \
+	fi; \
+	echo "Installing .claude to $$DEST_ABS..."; \
+	rm -rf "$$DEST_ABS/.claude"; \
+	mkdir -p "$$DEST_ABS/.claude/skills"; \
+	cp -f .claude/CLAUDE.md "$$DEST_ABS/.claude/"; \
+	cp -f .claude/CLAUDE.md "$$DEST_ABS/"; \
+	cp -Rf .claude/skills/ "$$DEST_ABS/.claude/skills/"; \
+	echo "Installation complete. Target project is now ready for Claude Code."
+
+install-home-claude:
+	@echo "Installing Claude Code configs to $(HOME)/.claude/..."
+	@if [ -d "$(HOME)/.claude" ]; then \
+		BACKUP_DIR="$(HOME)/.claude.backup.$$(date +%Y%m%d%H%M%S)"; \
+		echo "Backing up existing $(HOME)/.claude to $$BACKUP_DIR..."; \
+		cp -Rf "$(HOME)/.claude" "$$BACKUP_DIR"; \
+	fi
+	@rm -f "$(HOME)/.claude/CLAUDE.md"
+	@rm -rf "$(HOME)/.claude/skills"
+	@mkdir -p "$(HOME)/.claude/skills"
+	@cp -f .claude/CLAUDE.md "$(HOME)/.claude/"
+	@cp -Rf .claude/skills/ "$(HOME)/.claude/skills/"
+	@echo "Home installation complete. Claude Code is now globally configured with Antigravity (CLAUDE.md + skills)."
+
 

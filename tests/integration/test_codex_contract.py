@@ -84,6 +84,8 @@ class CodexContractIntegrationTests(unittest.TestCase):
         self.assertIn("make install-home-codex-minimal", proc.stdout)
         self.assertIn("make install-antigravity", proc.stdout)
         self.assertIn("make install-home-antigravity", proc.stdout)
+        self.assertIn("make install-claude", proc.stdout)
+        self.assertIn("make install-home-claude", proc.stdout)
 
     def test_install_codex_copies_required_contract_files(self) -> None:
         # 1. Given: Clean destination directory and fresh installation target
@@ -496,8 +498,108 @@ class CodexContractIntegrationTests(unittest.TestCase):
         self.assertIn("Shareability Guidelines", content)
         self.assertIn("Strip Private Information", content)
 
+    def test_install_claude_copies_required_contract_files(self) -> None:
+        # 1. Given: Clean destination directory and Claude Code requirements
+        self.report_scenario(
+            scenario_id="SCN-009-INSTALL-CLAUDE",
+            command="make install-claude DEST=<dest>",
+            packages=[
+                ".claude/CLAUDE.md",
+                ".claude/skills (Core 7)",
+                "CLAUDE.md",
+            ],
+            given="Clean destination directory and Claude Code requirements",
+            when="Executing 'make install-claude DEST=<dest>'",
+            then="Target project receives root CLAUDE.md, .claude/CLAUDE.md, and Core 7 skills",
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dest = Path(tmpdir) / "dest"
+            dest.mkdir()
+            # 2. When: Running 'make install-claude'
+            proc = self.run_cmd("make", "install-claude", f"DEST={dest}")
+            # 3. Then: Installation succeeds and verified contracts exist
+            self.assertIn("Installation complete. Target project is now ready for Claude Code.", proc.stdout)
+
+            claude_root = dest / ".claude"
+            self.assertTrue((dest / "CLAUDE.md").exists())
+            self.assertTrue((claude_root / "CLAUDE.md").exists())
+            self.assertTrue((claude_root / "skills").exists())
+
+            core_7_skills = [
+                "investigation",
+                "tracer-bullet",
+                "test-first",
+                "review",
+                "architecture",
+                "dead-code-cleanup",
+                "pre-commit-leak-review",
+            ]
+            for skill in core_7_skills:
+                self.assertTrue(
+                    (claude_root / "skills" / skill / "SKILL.md").exists(),
+                    f"Core skill {skill} missing from .claude/skills/",
+                )
+
+            deleted_skills = ["cli-contract", "planner", "report-observability"]
+            for skill in deleted_skills:
+                self.assertFalse(
+                    (claude_root / "skills" / skill).exists(),
+                    f"Obsolete skill {skill} still present in .claude/skills/",
+                )
+
+            self.assert_contains(claude_root / "CLAUDE.md", "Core 7 Skills & State Machine")
+            self.assert_contains(claude_root / "CLAUDE.md", "stateDiagram-v2")
+            self.assert_contains(
+                claude_root / "skills" / "test-first" / "SKILL.md",
+                "Property-Based Testing",
+            )
+            self.assert_contains(
+                claude_root / "skills" / "tracer-bullet" / "SKILL.md",
+                "Lock the Observable Contract First",
+            )
+
+    def test_install_home_claude_preserves_and_copies_expected_files(self) -> None:
+        # 1. Given: Isolated user HOME environment with existing configurations
+        self.report_scenario(
+            scenario_id="SCN-010-INSTALL-HOME-CLAUDE",
+            command="make install-home-claude",
+            packages=[
+                ".claude/CLAUDE.md",
+                ".claude/skills",
+                ".claude.backup.*",
+            ],
+            given="Isolated user HOME environment with existing configurations",
+            when="Executing 'make install-home-claude' with backup preservation",
+            then="Backup is created and global ~/.claude contains CLAUDE.md and Core 7 skills",
+        )
+        with tempfile.TemporaryDirectory() as tmp_home:
+            env = os.environ.copy()
+            env["HOME"] = tmp_home
+
+            # Pre-existing .claude with custom file
+            existing_claude = Path(tmp_home) / ".claude"
+            existing_claude.mkdir(parents=True)
+            (existing_claude / "custom.txt").write_text("user note")
+
+            # 2. When: Executing 'make install-home-claude'
+            proc = self.run_cmd("make", "install-home-claude", env=env)
+            # 3. Then: Backup created and files copied
+            self.assertIn("Home installation complete. Claude Code is now globally configured with Antigravity", proc.stdout)
+
+            backups = list(Path(tmp_home).glob(".claude.backup.*"))
+            self.assertEqual(len(backups), 1, "Claude backup directory was not created!")
+            self.assertTrue((backups[0] / "custom.txt").exists())
+
+            home_claude = Path(tmp_home) / ".claude"
+            self.assertTrue((home_claude / "CLAUDE.md").exists())
+            self.assertTrue((home_claude / "skills" / "investigation" / "SKILL.md").exists())
+            self.assertTrue((home_claude / "skills" / "test-first" / "SKILL.md").exists())
+            self.assertTrue((home_claude / "skills" / "dead-code-cleanup" / "SKILL.md").exists())
+            self.assertFalse((home_claude / "skills" / "planner").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 

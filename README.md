@@ -186,6 +186,10 @@ Recommended skill routing for Codex:
 
 `make install-home-codex-minimal` and `make install-home-codex` install `AGENTS.md + skills + report-contract + agents`.
 
+`make install-claude DEST=/path/to/project` installs Claude Code (`CLAUDE.md` + Core 7 skills) to both project root and `.claude/`.
+
+`make install-home-claude` installs Claude Code configs to Home (`~/.claude/`).
+
 Use `.codex/report-contract/` for tracked samples and `.codex/reports/` for untracked runtime output. The files in `.codex/reports/` are **record-only**. They may store facts, verifications, recommendations, and human decisions, but they must not become inputs for automatic routing, retries, or approval enforcement.
 
 ## Post-Install Operator Notes
@@ -221,9 +225,9 @@ make test
 
 These checks verify that:
 
-- Core 7 skills are synchronized and present across `.agent`, `.antigravity`, and `.codex`
-- Obsolete skills (`cli-contract`, `planner`, `report-observability`) and legacy Claude files are completely removed
-- The state transition graph in `AGENTS.md` and `GEMINI.md` remains intact
+- Core 7 skills are synchronized and present across `.agent`, `.antigravity`, `.claude`, and `.codex`
+- Obsolete skills (`cli-contract`, `planner`, `report-observability`) are completely removed
+- The state transition graph in `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` remains intact
 - CLI contracts, installation targets, and linter guardrails are fully enforced
 
 ## Optional Control Plane Integration (dagent)
