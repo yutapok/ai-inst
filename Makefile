@@ -1,4 +1,4 @@
-.PHONY: install install-codex install-home-codex install-home-codex-minimal install-home-codex-core help test eval install-antigravity install-home-antigravity install-claude install-home-claude
+.PHONY: install install-codex install-home-codex install-home-codex-minimal install-home-codex-core help test eval sync check-sync install-antigravity install-home-antigravity install-claude install-home-claude
 
 help:
 	@echo "Agentic Architecture Pattern - Antigravity, Claude Code & Codex Configurations"
@@ -6,6 +6,8 @@ help:
 	@echo "Available Targets:"
 	@echo "  make test                                        - Runs integration contract tests"
 	@echo "  make eval                                        - Runs deterministic state transition evaluation"
+	@echo "  make sync                                        - Generates 4-platform rules & Core 7 skills from single source"
+	@echo "  make check-sync                                  - Checks 4-platform rules & Core 7 skills for drift (Exit 1 on drift)"
 	@echo "  make install              DEST=/path/to/project  - Installs default (.agent) configs (Core 7)"
 	@echo "  make install-antigravity  DEST=/path/to/project  - Installs Antigravity (.antigravity) configs"
 	@echo "  make install-home-antigravity                    - Installs Antigravity configs to Home (~/.gemini/config/ & ~/.gemini/antigravity-cli/)"
@@ -24,6 +26,12 @@ test:
 
 eval:
 	@python3 tests/evaluation/eval_harness.py
+
+sync:
+	@python3 tools/sync/sync_platforms.py
+
+check-sync:
+	@python3 tools/sync/sync_platforms.py --check
 
 install:
 	@if [ -z "$(DEST)" ]; then \

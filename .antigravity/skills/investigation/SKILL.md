@@ -102,4 +102,3 @@ Depending on the investigation mode, apply these specific techniques:
 - Decide the "next place to look" or "what to try next" in order to clarify the unknowns or prove a hypothesis.
 - For bugs, this usually means creating a failing test.
 - For impact analysis, it means drafting a minimal verification plan.
-

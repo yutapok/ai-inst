@@ -5,24 +5,9 @@ description: Procedure for test-first expansion across the test pyramid (Example
 
 # Test-First Expansion Procedure
 
-This skill stands on its own. Use it after a minimal path already works and the next step is to harden behavior with additional tests and structured refactoring.
-
-This is the process of nurturing an already-working tracer bullet into robust, production-ready code.
+This is the process of nurturing the "Tracer Bullet" created during the `/mission` phase into robust, production-ready code.
 
 To maintain high reasoning speed, conserve agent tokens, and enable human mental debugging, you must strictly detail specifications and assign them to the proper test pyramid layer in the following order:
-
----
-
-## Start Gate
-
-Before using this skill, verify that one of the following is true:
-
-- A tracer bullet already proves the happy path end-to-end
-- The change is a local, well-understood bug fix on an already-working path
-- The work is primarily test expansion without changing the main execution shape
-- If the task changes a public contract, the `Contract Review:` block has already been shown and every line is resolved or explicitly approved by the human
-
-If none of these are true, do not proceed with broad test-first expansion yet. Return to investigation or tracer-bullet work first.
 
 ---
 
