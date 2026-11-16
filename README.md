@@ -6,42 +6,61 @@ Rather than letting AI agents guess implementation details or make speculative a
 
 ## Supported Agents
 
-We provide tailored instructions and skill definitions for the leading agent platforms:
+We provide tailored instructions and skill definitions for the leading agent platforms, generated from a single source (`sources/rules/` and `sources/skills/`):
 
 - **`.agent`**: Generic / platform-independent rules and Core 7 skills. Compatible with CLI-based agent frameworks.
 - **`.antigravity`**: Optimized for **Google Antigravity**. Restructures rules (`ANTIGRAVITY.md`, `GEMINI.md`), lifecycle hooks (`hooks.json`), and the Core 7 skills to serve as first-class primitives with Canvas-native Mermaid.js rendering.
+- **`.claude`**: Optimized for **Claude Code**. Deploys `CLAUDE.md` and Core 7 skills for contract-driven architecture and lean small-slice execution.
 - **`.codex`**: Optimized for **OpenAI Codex** (and similar IDE-based agents). Uses `AGENTS.md` as the canonical policy layer containing the formal state transition graph, `skills/` as reusable playbooks, `report-contract/` as the tracked runtime-record contract, and optional `agents/` presets.
 
-## Core Design Principles
+## Core Design Principles (v3: Safe Velocity)
 
 1. **Standalone First（完全な疎結合）**:
    - `ai-inst` は単体で完全に動作する汎用ハーネスです。外部ツールへのハード依存は一切なく、`.dagent/` が存在しない通常のプロジェクトでも 100% 単体で動作します。
-2. **Core Invariants（絶対コアの純化）**:
-   - どんなタスク・モデルでも破ってはならない不変条件を **「CLI契約（Contract Lock）」** と **「Drift判定（Drift Classification）」** の2点に純化し、常時作動のコアガードレールとします。
-3. **Playbook-Driven Modes（直列ステップから作戦モードへ）**:
-   - 7つのスキルを硬直した直列 DAG で強制するのではなく、プロンプトやタスクの性質に応じて **4つの作戦モード（Playbook）** を自律選択します：
-     - `Mode: InvestigationOnly`（調査・仕様確認: コード変更なし・事実確定のみで即座に完了）
-     - `Mode: TracerSpike`（新アーキテクチャ・技術検証: 最小E2E開通・契約固定・必要ならコンペ）
-     - `Mode: TDD_Expand`（機能実装・バグ修正: テスト先行・実装・不変条件保護）
-     - `Mode: PreCommitCleanup`（仕上げ・コミット準備: 不要コード刈り取り & 漏洩検査）
-4. **Optional dagent Handshake（環境に応じた分岐）**:
-   - `.dagent/` が検知された場合のみ、ライフサイクル管理および `STRUCTURAL_ADJUST` 時の Proposal YAML 連携（Pending化）をオプショナルに実行します。
+2. **Safe Velocity & Surface Contract（安全と速度の両立・表面契約の先行固定）**:
+   - 速さのために安全を削るのではなく、**Surface Contract**（CLI/API/境界の入出力・終了コード・エラー分類）を先に固定し、小粒スライスと決定論的テストで手戻りをなくすことで結果として速く安全に届けます。
+3. **Two-Stage Ambiguity Collapse（2段階の曖昧さ解消）**:
+   - 仕様の曖昧さは着手前（Stage 1: `INVESTIGATION` でゴール・非目標・境界・受入条件を確定）に潰し、技術的未知は最小スパイク（Stage 2: `TRACER_BULLET` の局所E2E開通）で解消します。推測で巨大な設計を書きません。
+4. **Core Invariants（絶対コアの純化）**:
+   - どんなタスク・モデルでも破ってはならない不変条件を **「Surface / CLI契約（Contract Lock）」** と **「Drift判定（Drift Classification）」** の2点に純化し、常時作動のコアガードレールとします。
+5. **Playbook-Driven Modes（直列ステップから作戦モードへ）**:
+   - 7つのスキルを硬直した直列 DAG で強制するのではなく、プロンプトやタスクの性質に応じて **4つの作戦モード（Playbook）** を自律選択し、コーディングタスクの終端ゴールを **`PR_READY`** へ導きます：
+     - `Mode: InvestigationOnly`（調査・仕様確認 / Stage 1: コード変更なし・事実確定のみで即座に完了）
+     - `Mode: TracerSpike`（新アーキテクチャ・技術検証 / Stage 2: 最小E2E開通・Surface Contract固定・必要ならコンペ）
+     - `Mode: TDD_Expand`（機能実装・バグ修正 / Small Slice: テスト先行・状態カバレッジ/PBT不変条件保護）
+     - `Mode: PreCommitCleanup`（仕上げ・PR準備: **Unslop** / 不要コード刈り取り & 漏洩検査 & **Fresh-Context Review** → **`PR_READY`**）
+6. **Fresh-Context Review, Unslop & 要求学習ループ（Requirement Learning Loop）**:
+   - 実装時の思い込みを切り離した **Fresh-Context Review** と、AI特有の冗長コード・過剰抽象を削ぐ **Unslop** を徹底します。
+   - テスト・レビュー・PRフィードバックで判明した暗黙の前提やエッジケースは、契約テストや次スライスへ還流させる **要求学習ループ** として継続的に取り込みます。
+7. **PRゴール化 & Optional dagent Handshake（`PR_READY` / 小粒スライス / `dagent review` 連携）**:
+   - コーディングの完了基準を「変更完了」ではなく **小粒スライス単位の `PR_READY`**（検証済み・Unslop済み・漏洩検査済み・PRパケット整備完了）とします。
+   - `.dagent/` が検知された場合のみ、ライフサイクル管理、`dagent review` 連携、および `STRUCTURAL_ADJUST` 時の Proposal YAML 連携（Pending化）をオプショナルに実行します。
+
+### 7つの安全原則（7 Safety Principles）
+
+1. **Investigate Before Modifying**: 事実と仮説を分離し、調査なしに推測でコードを書かない。
+2. **Surface Contract First**: 公開境界（CLI/API入出力・終了コード・エラー分類）を先に固定する。
+3. **Two-Stage Ambiguity Collapse**: 仕様の曖昧さは着手前に、技術的曖昧さは最小スパイクで解消する。
+4. **Small Slices & `PR_READY` Goal**: レビュー可能な小粒スライスに分割し、`PR_READY` を終端ゴールとする。
+5. **Test as Invariant & Evidence**: 状態カバレッジ・表明・PBT で不変条件を守り、実測出力のみを根拠とする。
+6. **Fresh-Context Review & Unslop**: 独立コンテキストでのレビューと不要コード・過剰抽象の刈り取りを必須とする。
+7. **Drift Gate & Least Privilege**: `STRUCTURAL_ADJUST` で即停止し人間判断へ委ね、破壊的操作と機密漏洩を禁止する。
 
 ```mermaid
 flowchart TD
-    TaskStart["タスク着手"] --> InvariantCheck["【常時作動コア】<br/>① CLI契約の維持 (壊したら修正)<br/>② Drift判定 (STRUCTURALなら即停止)"]
+    TaskStart["タスク着手<br/>(Two-Stage Ambiguity Collapse)"] --> InvariantCheck["【常時作動コア】<br/>① Surface / CLI契約の維持 (壊したら修正)<br/>② Drift判定 (STRUCTURALなら即停止)"]
     
     InvariantCheck --> ModeSelect{"プロンプト / 意図から<br/>作戦モードを自律選択"}
     
     ModeSelect -- "調査・仕様確認" --> M1["Mode: InvestigationOnly<br/>(コード変更なし・事実確定)"]
-    ModeSelect -- "新アーキテクチャ・技術検証" --> M2["Mode: TracerSpike<br/>(最小E2E開通 / 必要ならコンペ)"]
-    ModeSelect -- "機能実装・バグ修正" --> M3["Mode: TDD_Expand<br/>(テスト先行・実装・不変条件保護)"]
-    ModeSelect -- "仕上げ・コミット準備" --> M4["Mode: PreCommitCleanup<br/>(不要コード刈り取り & 漏洩検査)"]
+    ModeSelect -- "新アーキテクチャ・技術検証" --> M2["Mode: TracerSpike<br/>(最小E2E開通 / 契約固定)"]
+    ModeSelect -- "機能実装・バグ修正" --> M3["Mode: TDD_Expand<br/>(テスト先行・小粒スライス・不変条件保護)"]
+    ModeSelect -- "仕上げ・PR準備" --> M4["Mode: PreCommitCleanup<br/>(Unslop & 漏洩検査 & Fresh-Context Review)"]
     
-    M1 --> TaskDone["タスク完了"]
-    M2 --> TaskDone
+    M1 --> TaskDone["事実確定 / 次スライスへ"]
+    M2 --> M4
     M3 --> M4
-    M4 --> TaskDone
+    M4 --> PRReady["PR_READY<br/>(要求学習ループへ還流)"]
 ```
 
 ## Philosophical Foundations: The Pragmatic Programmer & Unix Philosophy
@@ -237,6 +256,8 @@ These checks verify that:
   - タスク着手時: `dagent start <task_id> --actor=agent`
   - タスク完了時: `dagent done <task_id> --actor=agent`
   - 課題スタック時 (3回リトライ失敗後): `dagent block <task_id> --reason="..." --actor=agent`
+- **PRゴール化・レビュー連携 (`PR_READY` & `dagent review`)**:
+  - 小粒スライスが `PR_READY` に到達したら、Fresh-Context Review と Unslop・漏洩検査の結果を添えて `dagent review`（または `dagent done`）へ連携し、PR レビューの指摘事項を要求学習ループとして次タスク・契約テストへ還流させます。
 - **構造変更のガバナンス**:
   - `STRUCTURAL_ADJUST` 判定時は、Markdown の ADR を直接書く代わりに `dagent` の Proposal YAML を作成して `dagent apply --actor=agent` を実行します（Exit Code 3 で自動的に Pending となり、人間の `dagent approve` を待ちます）。
 ※ `.dagent/` が存在しない通常環境では、これらのコマンドは一切実行されず、完全なスタンドアロンとして動作します。

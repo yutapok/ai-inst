@@ -62,13 +62,13 @@ Use the following 7 skills by default:
 
 Codex must navigate the state graph based on task maturity:
 
-- `INVESTIGATION`: Gather facts, separate hypotheses, declare unknowns before modifying.
-- `TRACER_BULLET`: Lock the observable contract (CLI/API boundary) and prove the minimal happy path locally.
-- `TEST_FIRST`: Expand coverage via GWT scenarios and enforce invariants using Property-Based Testing (PBT).
-- `REVIEW`: Evaluate cross-module impact, security, performance, and code quality.
+- `INVESTIGATION`: Gather facts, separate hypotheses, declare unknowns, and perform Stage 1 Ambiguity Collapse before modifying.
+- `TRACER_BULLET`: Lock the **Surface Contract** (CLI/API boundary) and prove the minimal happy path locally (Stage 2 Ambiguity Collapse).
+- `TEST_FIRST`: Expand coverage via GWT scenarios (state coverage, assertions) and enforce invariants using Property-Based Testing (PBT).
+- `REVIEW`: Conduct **Fresh-Context Review** to evaluate cross-module impact, security, performance, and code quality without authoring bias.
 - `ARCHITECTURE`: Classify architectural changes into `NO_CHANGE`, `MINOR_UPDATE`, or `STRUCTURAL_ADJUST`.
-- `DEAD_CODE_CLEANUP`: Post-implementation code reduction and dead-code removal.
-- `PRE_COMMIT_LEAK_REVIEW`: Review staged git changes for secrets and personal disclosures.
+- `DEAD_CODE_CLEANUP`: Post-implementation **Unslop**, code reduction, and dead-code removal.
+- `PRE_COMMIT_LEAK_REVIEW`: Review staged git changes for secrets/personal disclosures and finalize the **`PR_READY`** packet for small slices.
 - `HUMAN_DECISION`: [STOP] when `STRUCTURAL_ADJUST` occurs or when public boundaries change.
 
 ### Tracer-before-Test-First Rule

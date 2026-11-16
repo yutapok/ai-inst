@@ -1,45 +1,55 @@
 # Agentic Architecture Pattern: Portable Development Loop for Antigravity
 
-## Core Principles
+## Core Principles (v3: Safe Velocity)
 
-1. **Test is Specification**
-   The source of truth lies in observable behavior, not in lengthy documentation.
-2. **Start Small, Expand Later**
-   Do not aim for a complete architecture from the start. Pass the minimal end-to-end path first, and only abstract or split when necessary.
-3. **Tracer Bullet First**
+Our overarching goal is **Safe Velocity**: delivering verified, review-ready changes quickly *because* safety, clarity, and small slices eliminate rework.
+
+1. **Test is Specification & Surface Contract First**
+   The source of truth lies in observable behavior. Lock the **Surface Contract** (CLI/API inputs, outputs, exit codes, error classifications, data boundaries) before expanding implementation.
+2. **Two-Stage Ambiguity Collapse**
+   Collapse ambiguity in two explicit stages:
+   - *Stage 1 (Spec & Scope)*: Clarify goal, non-goals, surface contract, and acceptance criteria before coding.
+   - *Stage 2 (Execution)*: Resolve technical unknowns with a minimal local tracer spike rather than speculative up-front design.
+3. **Start Small, Expand Later (Small Slices → `PR_READY`)**
+   Keep every change as a small, cohesive, reviewable slice targeting `PR_READY`. Do not aim for a complete architecture from the start.
+4. **Tracer Bullet First**
    When facing uncertainty, build a "tracer bullet"—the minimal technical path that works—first, and run it locally.
-4. **Investigate Before Modifying**
+5. **Investigate Before Modifying**
    Do not write code based on assumptions. Gather facts, separate hypotheses, and decide the next action first.
+6. **Fresh-Context Review & Unslop**
+   Review diffs from an independent, fresh context (free of authoring bias), and actively strip AI slop (unused helpers, redundant comments, speculative abstractions, duplicate logic).
+7. **Requirement Learning Loop**
+   Feed discoveries from tests, reviews, and PR feedback back into contracts, specs, and subsequent slices so requirements sharpen continuously.
 
 ## Core Architecture: Invariant Core & 4 Playbook Modes
 
-Rather than forcing all 7 skills sequentially for every trivial change, the agent operates on **two always-active core invariants** while dynamically selecting one of **4 Playbook Modes** based on user prompt and intent:
+Rather than forcing all 7 skills sequentially for every trivial change, the agent operates on **two always-active core invariants** while dynamically selecting one of **4 Playbook Modes** based on user prompt and intent, driving small slices toward **`PR_READY`**:
 
 1. **Always-Active Core Invariants**:
-   - **CLI Contract Lock**: Observable boundaries (CLI inputs/outputs, exit codes, error classifications) must never be broken. If broken, immediately fix.
+   - **Surface Contract Lock (CLI/API Contract)**: Observable boundaries (CLI/API inputs/outputs, exit codes, error classifications) must be locked before implementation and never broken. If broken, immediately fix.
    - **Drift Classification**: Every structural change must be strictly evaluated (`NO_CHANGE`, `MINOR_UPDATE`, `STRUCTURAL_ADJUST`).
 
 2. **4 Playbook Modes**:
-   - **`Mode: InvestigationOnly`** (調査・仕様確認): Fact gathering and hypothesis separation only. No code changes, skips unnecessary tests and reviews for zero-overhead completion.
-   - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証): Minimal viable end-to-end implementation and contract locking (with parallel spike arbitration when needed).
-   - **`Mode: TDD_Expand`** (機能実装・バグ修正): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection.
-   - **`Mode: PreCommitCleanup`** (仕上げ・コミット準備): Post-implementation dead code removal and secret/leak inspection before commit.
+   - **`Mode: InvestigationOnly`** (調査・仕様確認 / Stage 1 Ambiguity Collapse): Fact gathering, hypothesis separation, and requirement clarification only. No code changes, skips unnecessary tests and reviews for zero-overhead completion.
+   - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証 / Stage 2 Ambiguity Collapse): Minimal viable end-to-end implementation and Surface Contract locking (with parallel spike arbitration when needed).
+   - **`Mode: TDD_Expand`** (機能実装・バグ修正 / Small Slice): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection, followed by Fresh-Context Review.
+   - **`Mode: PreCommitCleanup`** (仕上げ・PR準備): Post-implementation **Unslop** (dead code / bloat removal), secret/leak inspection, and **`PR_READY`** packet preparation.
 
 ```mermaid
 flowchart TD
-    TaskStart["タスク着手"] --> InvariantCheck["【常時作動コア】<br/>① CLI契約の維持 (壊したら修正)<br/>② Drift判定 (STRUCTURALなら即停止)"]
+    TaskStart["タスク着手<br/>(Two-Stage Ambiguity Collapse)"] --> InvariantCheck["【常時作動コア】<br/>① Surface / CLI契約の維持 (壊したら修正)<br/>② Drift判定 (STRUCTURALなら即停止)"]
     
     InvariantCheck --> ModeSelect{"プロンプト / 意図から<br/>作戦モードを自律選択"}
     
     ModeSelect -- "調査・仕様確認" --> M1["Mode: InvestigationOnly<br/>(コード変更なし・事実確定)"]
-    ModeSelect -- "新アーキテクチャ・技術検証" --> M2["Mode: TracerSpike<br/>(最小E2E開通 / 必要ならコンペ)"]
-    ModeSelect -- "機能実装・バグ修正" --> M3["Mode: TDD_Expand<br/>(テスト先行・実装・不変条件保護)"]
-    ModeSelect -- "仕上げ・コミット準備" --> M4["Mode: PreCommitCleanup<br/>(不要コード刈り取り & 漏洩検査)"]
+    ModeSelect -- "新アーキテクチャ・技術検証" --> M2["Mode: TracerSpike<br/>(最小E2E開通 / 契約固定)"]
+    ModeSelect -- "機能実装・バグ修正" --> M3["Mode: TDD_Expand<br/>(テスト先行・小粒スライス・不変条件保護)"]
+    ModeSelect -- "仕上げ・PR準備" --> M4["Mode: PreCommitCleanup<br/>(Unslop & 漏洩検査 & Fresh-Context Review)"]
     
-    M1 --> TaskDone["タスク完了"]
-    M2 --> TaskDone
+    M1 --> TaskDone["事実確定 / 次スライスへ"]
+    M2 --> M4
     M3 --> M4
-    M4 --> TaskDone
+    M4 --> PRReady["PR_READY<br/>(要求学習ループへ還流)"]
 ```
 
 ## Philosophical Foundations: The Pragmatic Programmer & Unix Philosophy
@@ -109,9 +119,9 @@ Antigravity 2.0 equips the agent with first-class primitives: **Artifacts**, **S
   - **`BALANCED` (Default Hybrid)**: Keep implementation (`TEST_FIRST`, `DEAD_CODE`, `PRE_COMMIT`) single-agent. Spawn subagents conditionally during `INVESTIGATION` or `REVIEW` if high uncertainty warrants multi-angle exploration.
   - **`DEEP_PARALLEL` (Full Multi-Agent)**: When requested (`並行探索モード`, `Spikeコンペ`), unleash parallel investigation, competitive tracer spikes, and multi-specialist review.
 - **Subagent Parallelism & Safe Isolation Playbook**:
-  - **Isolated Workspaces**: Always use `Workspace: "branch"` when spawning subagents for tracer spikes or code evaluation. Never permit concurrent mutations on a shared (`inherit`) workspace.
-  - **Competitive Tracer Spikes**: In `TRACER_BULLET`, spawn competing technical approaches across separate branch workspaces. Use `python3 tools/orchestrator/arbiter.py` to automatically select the winning implementation based on in-process contract test pass rate and minimal drift.
-  - **Reactive Aggregation**: Do not poll. Rely on reactive wakeups. Aggregate parallel findings into a unified Markdown Artifact on Canvas instead of flooding conversation context.
+  - **Isolated Workspaces**: Always use `Workspace: "branch"` when spawning subagents for tracer spikes or **Fresh-Context Review**. Never permit concurrent mutations on a shared (`inherit`) workspace.
+  - **Competitive Tracer Spikes**: In `TRACER_BULLET` (Stage 2 Ambiguity Collapse), spawn competing technical approaches across separate branch workspaces. Use `python3 tools/orchestrator/arbiter.py` to automatically select the winning implementation based on Surface Contract test pass rate and minimal drift.
+  - **Reactive Aggregation**: Do not poll. Rely on reactive wakeups. Aggregate parallel findings into a unified Markdown Artifact on Canvas, strip AI slop (**Unslop**), and drive the small slice to **`PR_READY`**.
 
 ## Language Standards (Dual-First-Class: Go & Python)
 
@@ -145,12 +155,59 @@ Every change must be evaluated and classified into one of three categories:
 | **MINOR_UPDATE** | 軽微なドキュメント修正、同一フェーズ内の作業タスク追加 | クリーンアップして続行 | 必要に応じて `dagent task add` を行い続行 |
 | **STRUCTURAL_ADJUST** | 新規コンポーネント/フェーズ、依存関係の変更、公開契約破壊 | **[STOP]** 人間に ADR（設計決定記録）を提示して承認待ち | **[STOP]** `proposal.yaml` を生成し `dagent apply --actor=agent` を実行（Pending化）。人間に承認を促して停止 |
 
-## Safety Restrictions
+## 7 Safety Principles & Restrictions
 
+### The 7 Safety Principles (7つの安全原則)
+To achieve **Safe Velocity** without compromising reliability or security:
+1. **Investigate Before Modifying**: Gather facts and separate hypotheses before touching code; never edit on unverified assumptions.
+2. **Surface Contract First**: Lock observable boundaries (CLI/API I/O, exit codes, error classes) before expanding implementation.
+3. **Two-Stage Ambiguity Collapse**: Collapse spec ambiguity before coding (Stage 1) and technical ambiguity via minimal tracer spikes (Stage 2).
+4. **Small Slices & `PR_READY` Goal**: Deliver cohesive, reviewable small slices; treat `PR_READY` (verified, clean, leak-free) as the coding terminal goal.
+5. **Test as Invariant & Evidence**: Protect state coverage, assertions, and invariants (PBT), and cite only observed command/test outputs.
+6. **Fresh-Context Review & Unslop**: Review diffs in a fresh, independent context and strip AI slop (unused code, bloat, speculative wrappers).
+7. **Drift Gate & Least Privilege**: Halt immediately on `STRUCTURAL_ADJUST` for human decision (ADR / dagent Proposal), and strictly enforce least-privilege boundaries.
+
+### Prohibited Destructive Actions
 The following destructive actions are strictly prohibited without explicit human confirmation:
 - Mass file deletion
 - Widespread filesystem rewrites
 - External side effects (e.g., executing structural changes on live infrastructure)
+- Committing or exposing secrets, credentials, PII, or internal-only host details
+
+## Loop Governance, Requirement Learning & PR Goal
+
+To practice robust Loop Engineering and ensure reliable autonomous execution, the agent must adhere to the following execution loop rules:
+
+### 1. Autonomous Retry Loop
+When a command, test, or build fails, the agent must not immediately halt or prompt the user for help. Instead, it must autonomously initiate a self-correction loop:
+1. **Analyze**: Inspect the error logs, trace output, and recent code changes.
+2. **Hypothesize**: Formulate a clear hypothesis about the root cause of the failure.
+3. **Execute & Verify**: Implement the corrected logic and re-run the verification command.
+
+### 2. Infinite Loop & Stalling Prevention
+To prevent resource waste and infinite looping:
+- If the self-correction loop fails to resolve the issue after **3 attempts** (or if the implementation results in the same recurring error), the agent must halt autonomous execution.
+- Route the task to `HUMAN_DECISION` and present a structured summary using the following **Escalation Summary Format** (ensure all API keys, credentials, and private paths are sanitized/masked before presenting):
+  ```markdown
+  ### Loop Halt: [Short reason for stall]
+  - **Goal**: [What the loop was trying to achieve]
+  - **Failed Attempts**: [Brief list of what was tried and failed (e.g., Command X failed with Error Y)]
+  - **Tested Hypotheses**: [What hypotheses were disproven]
+  - **Proposed Options**:
+    1. [Option A - recommended adjustment]
+    2. [Option B - alternative]
+  ```
+
+### 3. Requirement Learning Loop (要求学習ループ)
+Requirements evolve as code meets reality. Whenever `TRACER_BULLET`, `TEST_FIRST`, `REVIEW`, or PR feedback uncovers an implicit assumption, edge case, or boundary ambiguity:
+- **Capture**: Record the clarified invariant or edge case as an executable test/contract first, and update the relevant spec/ADR/dagent task if scope shifted.
+- **Feedback**: Route requirement-level ambiguities back to `INVESTIGATION` (or `HUMAN_DECISION` if `STRUCTURAL_ADJUST`) instead of silently guessing.
+
+### 4. PR-Ready Goal & Small Slices (`PR_READY`)
+The terminal goal of a coding cycle is **`PR_READY`**, not merely "edits complete":
+- **Small Slices**: Keep each slice focused on one cohesive responsibility so diffs stay small and easy to review.
+- **Fresh-Context Review & Unslop**: Before declaring `PR_READY`, run a fresh-context review of the diff and remove AI slop (dead code, redundant comments, speculative abstractions).
+- **PR Packet**: Ensure tests pass, `Pre-Commit Leak Review` is clean, and a concise summary + `Verify:` command is ready for `dagent review` / human PR review.
 
 ## Optional Control Plane Integration (dagent)
 
@@ -159,6 +216,8 @@ The following destructive actions are strictly prohibited without explicit human
   - タスク着手時: `dagent start <task_id> --actor=agent`
   - タスク完了時: `dagent done <task_id> --actor=agent`
   - 課題スタック時 (3回リトライ失敗後): `dagent block <task_id> --reason="..." --actor=agent`
+- **PRゴール化・レビュー連携 (`PR_READY` & `dagent review`)**:
+  - 小粒スライスが `PR_READY` に到達したら、Fresh-Context Review と Unslop・漏洩検査の結果を添えて `dagent review`（または `dagent done`）へ連携し、PR レビューの指摘事項を要求学習ループとして次タスク・契約テストへ還流させます。
 - **構造変更のガバナンス**:
   - `STRUCTURAL_ADJUST` 判定時は、Markdown の ADR を直接書く代わりに `dagent` の Proposal YAML を作成して `dagent apply --actor=agent` を実行します（Exit Code 3 で自動的に Pending となり、人間の `dagent approve` を待ちます）。
 ※ `.dagent/` が存在しない通常環境では、これらのコマンドは一切実行されず、完全なスタンドアロンとして動作します。
