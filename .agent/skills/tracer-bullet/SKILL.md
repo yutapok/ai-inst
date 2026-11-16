@@ -14,7 +14,7 @@ Originating from 『The Pragmatic Programmer』 (Topic 12: Tracer Bullets / 曳�
 Prefer this skill before test-first expansion when the task introduces a new path, a new integration, a new surface contract, or meaningful uncertainty about the implementation shape.
 
 ## Rules: Do
-- **Collapse Stage-2 Ambiguity via Surface Contract First (Design by Contract & Unix Philosophy)**: Define and lock the public boundary (CLI inputs, flags, exit codes, API schemas, and stream formats) via a minimal in-process contract test before writing internal implementation.
+- **Lock the Observable Contract First (Stage-2 Ambiguity Collapse & Surface Contract)**: Define and lock the public boundary (CLI inputs, flags, exit codes, API schemas, and stream formats) via a minimal in-process contract test before writing internal implementation.
   - **Unix Stream Separation (Topic 29: Transforming Programming)**: `stdout` is strictly reserved for machine-readable data streams (NDJSON / formatted text) for pipeline composition (`cmdA | cmdB => C`). `stderr` is dedicated to human diagnostic logs, progress, and error details. `stdin` accepts piped stream input when applicable.
 - **Pass the Minimal End-to-End Slice**: Write a contiguous, small-slice execution flow that pierces through the system—from the entrypoint down to the bottom layer (e.g., database access or external API calls) if necessary.
 - **Run Locally & Guarantee Human Reproducibility (Topic 14: The Power of Plain Text)**: Actually execute the code and confirm Proof of Viability. **Mandatory**: Provide a concrete shell one-liner (including pipe execution example, e.g., `echo '{"id": 1}' | ./bin/cmd | jq .`) so that human developers can immediately reproduce and verify the exact behavior in their local terminal.
