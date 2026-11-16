@@ -27,7 +27,7 @@ All implementations in this phase must adhere to the following standards:
    - **Formulate Executable Mermaid Diagram**: Draft a sequence or flow diagram in Mermaid.js capturing the command invocation, adapter I/O, and outcome, tagging each execution path with a scenario ID (e.g., `SCN-001-HAPPY-PATH`, `SCN-002-INVALID-FLAG`).
    - Run provocation (Success-condition / Boundary / Omission error checks).
    - **Crucially, implement this contract as an in-process contract test (Tier A) and a minimal Tracer E2E test (Tier B).**
-   - *(Required skill: `.antigravity/skills/cli-contract/SKILL.md`)*
+   - *(Required skill: `.antigravity/skills/tracer-bullet/SKILL.md`)*
 
 3. **Implement and Verify the Tracer Bullet**
    - Write the "minimal working code" that connects from the CLI down to the bottom layer without premature abstraction or splitting.

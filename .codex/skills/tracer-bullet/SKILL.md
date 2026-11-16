@@ -42,7 +42,5 @@ The tracer bullet is not responsible for:
 
 If the tracer bullet works but the public contract still has unresolved provocation concerns, refine the contract within `TRACER_BULLET` or return to `INVESTIGATION` instead of proceeding to `TEST_FIRST`.
 
-After the tracer bullet is proven, use the planner skill to suggest the next best action.
-
 ## Why are Tracer Bullets Necessary?
 They prevent "Speculative Architecture" driven by guesswork, and they provide momentum by quickly delivering a working piece of software locally.

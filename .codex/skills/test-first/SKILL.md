@@ -180,5 +180,3 @@ func TestMain(m *testing.M) {
 - **Run Fast Tests Autonomously**: In your `TEST_FIRST` loop, run Domain Unit Tests and In-Process Contract Tests after every logical edit.
 - **Diff-Friendly Assertions**: Use structured comparisons (e.g., dict equality, model equality) that yield concise diffs on failure, rather than substring checks on unstructured logs.
 - **Avoid Spec Gaming**: If a test fails, fix the internal implementation. Never weaken or delete assertions simply to make tests pass.
-
-At a meaningful checkpoint, hand off to the planner skill so the next action is explicit.
