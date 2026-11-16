@@ -1,4 +1,4 @@
-## Loop Governance & Self-Correction
+## Loop Governance, Requirement Learning & PR Goal
 
 To practice robust Loop Engineering and ensure reliable autonomous execution, the agent must adhere to the following execution loop rules:
 
@@ -21,3 +21,14 @@ To prevent resource waste and infinite looping:
     1. [Option A - recommended adjustment]
     2. [Option B - alternative]
   ```
+
+### 3. Requirement Learning Loop (要求学習ループ)
+Requirements evolve as code meets reality. Whenever `TRACER_BULLET`, `TEST_FIRST`, `REVIEW`, or PR feedback uncovers an implicit assumption, edge case, or boundary ambiguity:
+- **Capture**: Record the clarified invariant or edge case as an executable test/contract first, and update the relevant spec/ADR/dagent task if scope shifted.
+- **Feedback**: Route requirement-level ambiguities back to `INVESTIGATION` (or `HUMAN_DECISION` if `STRUCTURAL_ADJUST`) instead of silently guessing.
+
+### 4. PR-Ready Goal & Small Slices (`PR_READY`)
+The terminal goal of a coding cycle is **`PR_READY`**, not merely "edits complete":
+- **Small Slices**: Keep each slice focused on one cohesive responsibility so diffs stay small and easy to review.
+- **Fresh-Context Review & Unslop**: Before declaring `PR_READY`, run a fresh-context review of the diff and remove AI slop (dead code, redundant comments, speculative abstractions).
+- **PR Packet**: Ensure tests pass, `Pre-Commit Leak Review` is clean, and a concise summary + `Verify:` command is ready for `dagent review` / human PR review.

@@ -11,11 +11,11 @@
 Gemini (Antigravity) possesses a **vast context window capable of ingestion and semantic lookup across the entire codebase and log history**. However, to maintain high compliance with long instructions and prevent task deviation, Gemini must adhere to the following role-specific constraints:
 
 - **Maximize Strengths (Vast Context & Investigation)**:
-  - Lead deep code exploration, impact analysis, logs troubleshooting, and broad context retrieval during the `INVESTIGATION` state.
+  - Lead deep code exploration, impact analysis, logs troubleshooting, and Stage 1 Ambiguity Collapse during the `INVESTIGATION` state.
   - Analyze multi-modal cues (such as UI/UX layout states) when relevant.
 - **Mitigate Weaknesses (Focus Deviation & Instruction Compliance)**:
-  - Deconstruct complex tasks into atomic, single-step operations. Execute commands and verify changes sequentially rather than attempting parallel massive edits.
-  - When summarizing broad codebases or logs, use precise file references and short summaries. Avoid dumping massive code blocks back into the conversation context.
+  - Deconstruct complex tasks into atomic, small slices targeting `PR_READY`. Execute commands and verify changes sequentially rather than attempting parallel massive edits.
+  - Apply **Unslop** and **Fresh-Context Review** before finalizing; when summarizing broad codebases or logs, use precise file references and short summaries without dumping massive code blocks into context.
 
 {{include: sections/architectural_guardrails.md}}
 

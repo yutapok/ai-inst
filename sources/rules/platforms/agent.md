@@ -28,7 +28,7 @@ When a mistake is identified, the agent must acknowledge it objectively and imme
 
 ### 4. Rule Minimalism & Skill Delegation
 To prevent prompt saturation and maintain high reasoning capability, the agent must keep policy files (`rules.md`, `CLAUDE.md`, etc.) restricted to core governance, workflow states, and safety constraints.
-- **Delegation to Skills**: Detailed step-by-step procedures, execution templates, and tool usage guidelines must be documented in `SKILL.md` under the respective skill folders, not in the primary rule files.
+- **Delegation to Skills**: Detailed step-by-step procedures (Two-Stage Ambiguity Collapse, Fresh-Context Review, Unslop, `PR_READY` packet checks) must be documented in `SKILL.md` under the respective skill folders, not in the primary rule files.
 - **Pre-execution Read**: Always refer to the specific skill directory before performing a complex action, keeping the main instruction set compact.
 
 {{include: sections/loop_governance.md}}

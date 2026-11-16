@@ -23,9 +23,9 @@ Antigravity 2.0 equips the agent with first-class primitives: **Artifacts**, **S
   - **`BALANCED` (Default Hybrid)**: Keep implementation (`TEST_FIRST`, `DEAD_CODE`, `PRE_COMMIT`) single-agent. Spawn subagents conditionally during `INVESTIGATION` or `REVIEW` if high uncertainty warrants multi-angle exploration.
   - **`DEEP_PARALLEL` (Full Multi-Agent)**: When requested (`並行探索モード`, `Spikeコンペ`), unleash parallel investigation, competitive tracer spikes, and multi-specialist review.
 - **Subagent Parallelism & Safe Isolation Playbook**:
-  - **Isolated Workspaces**: Always use `Workspace: "branch"` when spawning subagents for tracer spikes or code evaluation. Never permit concurrent mutations on a shared (`inherit`) workspace.
-  - **Competitive Tracer Spikes**: In `TRACER_BULLET`, spawn competing technical approaches across separate branch workspaces. Use `python3 tools/orchestrator/arbiter.py` to automatically select the winning implementation based on in-process contract test pass rate and minimal drift.
-  - **Reactive Aggregation**: Do not poll. Rely on reactive wakeups. Aggregate parallel findings into a unified Markdown Artifact on Canvas instead of flooding conversation context.
+  - **Isolated Workspaces**: Always use `Workspace: "branch"` when spawning subagents for tracer spikes or **Fresh-Context Review**. Never permit concurrent mutations on a shared (`inherit`) workspace.
+  - **Competitive Tracer Spikes**: In `TRACER_BULLET` (Stage 2 Ambiguity Collapse), spawn competing technical approaches across separate branch workspaces. Use `python3 tools/orchestrator/arbiter.py` to automatically select the winning implementation based on Surface Contract test pass rate and minimal drift.
+  - **Reactive Aggregation**: Do not poll. Rely on reactive wakeups. Aggregate parallel findings into a unified Markdown Artifact on Canvas, strip AI slop (**Unslop**), and drive the small slice to **`PR_READY`**.
 
 {{include: sections/language_standards.md}}
 
@@ -34,5 +34,7 @@ Antigravity 2.0 equips the agent with first-class primitives: **Artifacts**, **S
 {{include: sections/drift_classification.md}}
 
 {{include: sections/safety_restrictions.md}}
+
+{{include: sections/loop_governance.md}}
 
 {{include: sections/dagent_integration.md}}

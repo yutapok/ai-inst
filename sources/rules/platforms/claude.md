@@ -21,12 +21,12 @@
 
 Claude is exceptionally skilled in **high-level orchestration, architectural reasoning, systemic design, and contract enforcement**. To prevent excessive token consumption and maintain precision:
 
-- **Maximize Strengths (Architecture & Contract Strategy)**:
-  - Take the lead on boundary definition, CLI/API contracts, and modular isolation.
-  - Enforce Design by Contract strictly: lock contracts before expanding implementations.
-  - Maintain razor-sharp focus on invariant protection and drift detection.
+- **Maximize Strengths (Architecture & Surface Contract Strategy)**:
+  - Take the lead on boundary definition, **Surface Contract** (CLI/API contracts), and Stage 1 Ambiguity Collapse.
+  - Enforce Design by Contract strictly: lock contracts before expanding implementations in small slices toward **`PR_READY`**.
+  - Maintain razor-sharp focus on invariant protection, **Fresh-Context Review**, and drift detection.
 - **Mitigate Weaknesses (Verbosity & Premature Abstraction)**:
-  - Keep code changes minimal and direct. Avoid speculative abstractions, unnecessary wrapper layers, or unsolicited refactors unless governed by an explicit mode.
+  - Keep code changes minimal and direct; practice **Unslop** by avoiding speculative abstractions, unnecessary wrapper layers, or unsolicited refactors.
   - Avoid conversational verbosity, excessive apologies, or trivial restatements. Keep the dev-loop lean and prompt responses concise.
 
 {{include: sections/language_standards.md}}

@@ -1,11 +1,11 @@
 ---
 name: Test-First Expansion
-description: Procedure for test-first expansion across the test pyramid (Examples → Contracts → Invariants)
+description: Procedure for test-first expansion across the test pyramid (Examples → Contracts → State Coverage & Assertions & Assumption-based PBT)
 ---
 
 # Test-First Expansion Procedure
 
-This is the process of nurturing the "Tracer Bullet" created during the `/mission` phase into robust, production-ready code.
+This is the process of nurturing the minimal "Tracer Bullet" into robust, production-ready code.
 
 To maintain high reasoning speed, conserve agent tokens, and enable human mental debugging, you must strictly detail specifications and assign them to the proper test pyramid layer in the following order:
 
@@ -15,33 +15,58 @@ To maintain high reasoning speed, conserve agent tokens, and enable human mental
 
 | Test Layer | Primary Target | Mechanism | Why / Characteristics |
 |---|---|---|---|
-| **Domain Unit Tests** | Core business logic, pure calculations, invariants, complex branching | In-memory function/method calls | **Blazing fast (< 0.1s)**, high density, exact localized stack traces, zero subprocess overhead. |
-| **In-Process Contract Tests** | CLI/API adapters, flags, input validation, exit codes, output schemas | Callable CLI entrypoint (`app.Run(...)`) | Fast (< 0.5s), verifies public boundaries, self-documenting typed contracts. |
+| **Domain Unit Tests** | Core business logic, pure calculations, state transitions, invariants | In-memory function/method calls | **Blazing fast (< 0.1s)**, high density, exact localized stack traces, zero subprocess overhead. |
+| **In-Process Contract Tests** | CLI/API adapters, flags, input validation, exit codes, output schemas | Callable CLI entrypoint (`app.Run(...)`) | Fast (< 0.5s), verifies public Surface Contracts, self-documenting typed contracts. |
 | **Tracer E2E Tests** | End-to-end viability, OS wiring, process startup | External process execution (`subprocess.run`) | **Minimal count (1–2 cases)**, run only at milestones. |
 
 ---
 
-## 2. Expansion Sequence: Examples → Contracts → Invariants
+## 2. Expansion Sequence: Examples → Contracts → State Coverage × Assertions × Assumption-based PBT
 
 ### Step 1: Add Examples (Happy Path)
 - Add concrete, representative test cases demonstrating intended usage.
 - Start with in-process CLI contract tests and domain unit tests for the standard happy path.
 
 ### Step 2: Enforce Contracts (Abnormal Flows & Boundary Validation)
-- Add contract test cases for edge cases, missing arguments, invalid flags, and external failure modes.
-- Verify that typed validation errors, error exit codes, and structured error responses adhere strictly to the observable boundary specification.
+- Add contract test cases for edge cases, missing arguments, invalid flags, authorization failures (fail-closed), and external failure modes.
+- Verify that typed validation errors, error exit codes, and structured error responses adhere strictly to the observable Surface Contract.
 
-### Step 3: Protect Invariants (Property-Based Testing & Domain Encapsulation)
-- Write domain unit tests and Property-Based Tests (PBT) that protect invariants—conditions that must always remain true across the entire system regardless of external input (e.g., state machines cannot perform invalid transitions, balances cannot be negative, CLI never panics on arbitrary fuzz inputs).
-- **Core CLI/Domain Invariants to Test with PBT**:
-  1. **Crash-Freedom Invariant**: Arbitrary string slices or flags passed to the CLI never cause an unhandled panic (Go) or unhandled exception (Python); they must safely yield a controlled exit code (0, 1, or 2).
-  2. **Schema Validity Invariant**: When `--json` is requested, the stdout/stderr payload is guaranteed to strictly conform to the declared JSON schema under all generated inputs.
-  3. **Idempotence Invariant**: Running a mutation or synchronization command twice with identical parameters yields a consistent state and does not create duplicate side effects.
-- **PBT Tooling**:
-  - **Go**: `testing/quick` (standard library) or `pgregory.net/rapid`
-  - **Python**: `hypothesis`
+### Step 3: State Coverage × Assertions × Assumption-based PBT (状態カバレッジ × 表明 × 仮定PBT)
+Move beyond mere line/branch coverage by combining three complementary mechanisms:
+
+1. **状態カバレッジ (State Coverage)**:
+   - Enumerate all meaningful domain states and lifecycle transitions (e.g., `initial/empty`, `active`, `partial`, `error/retry`, `terminal`, `re-entrant/idempotent`).
+   - Verify both **valid transitions** and **forbidden transition rejections** (state machines must reject illegal transitions without corrupting state).
+   - Cover concurrency/order-sensitivity states where applicable (`go test -race` in Go, `pytest-asyncio` / task leak checks in Python).
+
+2. **表明 (Assertions — Design by Contract)**:
+   - Express **preconditions**, **postconditions**, and **state invariants** explicitly in tests and domain boundaries.
+   - Prefer **structural, diff-friendly assertions** (exact model/dict/schema equality and exit-code checks) over brittle substring matching or implementation-coupled mocks.
+   - Assert **immediate security properties** explicitly: unauthorized callers fail closed, untrusted input cannot reach raw shell/SQL/path sinks, and sensitive fields are redacted from logs/errors.
+
+3. **仮定PBT (Assumption-based Property-Based Testing)**:
+   - Use **assumptions** (`assume(...)` / preconditions / constrained generators) to define the valid input domain and state preconditions cleanly, preventing vacuous passes or degenerate shrinking.
+   - Pair assumptions with universal **invariants** across all generated inputs:
+     1. **Crash-Freedom Invariant**: Arbitrary string slices, flags, or payloads never cause an unhandled panic (Go) or unhandled exception (Python); they safely yield a controlled exit code (`0`, `1`, or `2`).
+     2. **Schema Validity Invariant**: When `--json` (or structured output) is requested, stdout/stderr strictly conforms to the declared schema under all generated inputs.
+     3. **Idempotence & State-Preservation Invariant**: Repeating a mutation/sync operation with identical parameters yields a consistent state without duplicate side effects, and failed operations leave state uncorrupted.
+   - **PBT Tooling & Assumption Patterns**:
+     - **Python (`hypothesis`)**: Use `@given(...)` with `assume(...)` or `st.builds(...).filter(...)`:
+       ```python
+       from hypothesis import assume, given, strategies as st
+
+       @given(amount=st.integers(), balance=st.integers(min_value=0))
+       def test_withdraw_preserves_non_negative_balance(amount: int, balance: int) -> None:
+           # Assumption (仮定): only valid positive withdrawal within balance
+           assume(0 < amount <= balance)
+           new_balance = withdraw(balance, amount)
+           # Assertion (表明): postcondition & invariant
+           assert new_balance == balance - amount
+           assert new_balance >= 0
+       ```
+     - **Go (`pgregory.net/rapid` / `testing/quick`)**: Use `rapid.Check` with `.Filter(...)` or explicit precondition guards (`if !precondition { t.Skip(...) }`) to enforce assumptions cleanly.
+
 - Introduce defensive programming, encapsulation (private fields, read-only structures), and domain value objects to enforce invariants by construction.
-
 
 ---
 
@@ -164,4 +189,4 @@ func TestMain(m *testing.M) {
 
 - **Run Fast Tests Autonomously**: In your `TEST_FIRST` loop, run Domain Unit Tests and In-Process Contract Tests after every logical edit.
 - **Diff-Friendly Assertions**: Use structured comparisons (e.g., dict equality, model equality) that yield concise diffs on failure, rather than substring checks on unstructured logs.
-- **Avoid Spec Gaming**: If a test fails, fix the internal implementation. Never weaken or delete assertions simply to make tests pass.
+- **Avoid Spec Gaming**: If a test fails, fix the internal implementation. Never weaken or delete assertions or relax PBT assumptions simply to make tests pass.
