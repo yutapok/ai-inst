@@ -1,25 +1,37 @@
 ---
 name: Investigation Methodology
-description: Methodology for grasping the situation and organizing facts before modifications
+description: Methodology for grasping the situation, collapsing ambiguity in two stages, and organizing facts before modifications
 ---
 
 # Investigation Methodology
 
-Before modifying any code, you must strictly follow these steps to organize facts and prevent assumption-based changes.
+Before modifying any code, you must strictly follow these steps to collapse ambiguity, organize facts, and prevent assumption-based changes.
 
-## 1. Gather Facts
+## 1. Two-Stage Ambiguity Collapse
+
+Do not guess when requirements or technical boundaries are unclear. Collapse ambiguity in two explicit stages:
+
+1. **Stage 1 — Intent & Requirement Collapse (Upstream)**:
+   - Identify ambiguous requirements, conflicting constraints, and implicit assumptions before designing or coding.
+   - Collapse unknowns into explicit options, confirmed decisions, or documented assumptions.
+   - If user intent or public surface expectations remain ambiguous, ask the user or trigger a Requirement Learning clarification instead of inventing behavior.
+2. **Stage 2 — Technical & Blast-Radius Collapse (Downstream)**:
+   - Inspect code, logs, and contracts to replace technical guesses with verified facts.
+   - Scope the work into a small, reviewable slice (Safe Velocity) before starting `TRACER_BULLET` or `TEST_FIRST`.
+
+## 2. Gather Facts
 - Extract only observable "facts" such as logs, error messages, and the current implementation code.
-- Review related peripheral code and dependencies.
+- Review related peripheral code, public contracts, and dependencies.
 
-## 2. Separate Hypotheses
+## 3. Separate Hypotheses
 - Formulate hypotheses ("it might be working this way") based on the gathered facts.
 - **Clearly distinguish between facts and hypotheses** when recording your findings.
 
-## 3. Identify Unknowns
+## 4. Identify Unknowns
 - List what is still unknown (uncertainties) that must be clarified before proceeding with implementation.
 - Do not proceed with implementation blindly without doing this.
 
-## 4. Visual Modeling with Mermaid Diagrams
+## 5. Visual Modeling with Mermaid Diagrams
 
 To reduce human cognitive load and align mental models before writing code, formulate visual diagrams using Mermaid.js:
 
@@ -48,7 +60,7 @@ graph TD
   CLI["CLI Entrypoint (cli/app.go)"] --> Domain["Domain Service (domain/service.go)"]
   Domain --> Repo["Repository Adapter (adapter/db.go)"]
   Domain --> Client["External Client (adapter/http.go)"]
-  
+
   style CLI fill:#1e293b,stroke:#38bdf8,stroke-width:2px
   style Domain fill:#1e293b,stroke:#c084fc,stroke-width:2px
   style Repo fill:#1e293b,stroke:#f87171,stroke-width:2px
@@ -56,7 +68,7 @@ graph TD
 
 ---
 
-## 5. Evidence Binding & Fact Attribution
+## 6. Evidence Binding & Fact Attribution
 
 Map every component in the Mermaid diagram to verified source evidence:
 - **Identifier**: Node or participant name (e.g., `Domain`, `Repo`).
@@ -68,7 +80,7 @@ Map every component in the Mermaid diagram to verified source evidence:
 
 ---
 
-## 6. Canvas-Native Mermaid Artifact Output
+## 7. Canvas-Native Mermaid Artifact Output
 
 At the conclusion of an investigation:
 1. Deliver the findings directly as a Markdown Artifact (e.g., `investigation_<topic>.md` in `<appDataDir>/brain/<conversation-id>/` or `reports/investigation.md`).
@@ -78,27 +90,30 @@ At the conclusion of an investigation:
 
 ---
 
-## 7. Maintenance Heuristics
+## 8. Maintenance Heuristics
 
 Depending on the investigation mode, apply these specific techniques:
 
 ### Impact Analysis (Impact Scoping)
 - **Dependency Crawl**: Identify all modules that depend on the component being changed.
 - **Blast Radius Mapping**: List indirect side effects (e.g., shared DB state, secondary events).
-- **Contract Impact**: Check if the change alters CLI inputs/outputs or public API signatures.
+- **Contract Impact**: Check if the change alters CLI inputs/outputs, schemas, or public API signatures.
 
 ### Root Cause Analysis (Bug Investigation)
 - **5 Whys**: Drill down into the technical cause until the systemic failure point is found.
 - **Fact Correlation**: Correlate logs, error messages, and state transitions to build a timeline of the failure.
 - **Reproduction Case**: Define the minimal steps or test cases required to reliably reproduce the issue.
 
-### Security & Vulnerability Assessment
-- **Untrusted Input Flow**: Trace data from external entry points (CLI, UI, API) to sensitive sinks (DB, shell, filesystem).
+### Immediate Security & Vulnerability Assessment
+- **Untrusted Input Flow**: Trace data from external entry points (CLI, UI, API) to sensitive sinks (DB, shell, filesystem, deserialization).
+- **Trust & Auth Boundaries**: Verify where authentication, authorization, and fail-closed checks are enforced.
 - **Sensitive Data Handling**: Search for hardcoded secrets, unencrypted logs, or insecure storage.
 
 ---
 
-## 8. Decide Next Action (Scoping the Tracer)
+## 9. Decide Next Action (Scoping the Slice)
 - Decide the "next place to look" or "what to try next" in order to clarify the unknowns or prove a hypothesis.
-- For bugs, this usually means creating a failing test.
-- For impact analysis, it means drafting a minimal verification plan.
+- Scope the next step as a small, verifiable slice:
+  - For bugs: create a minimal failing test (`TEST_FIRST`).
+  - For uncertain paths or new contracts: build a minimal end-to-end tracer (`TRACER_BULLET`).
+  - For large boundary changes: run an architecture pre-study (`ARCHITECTURE`).

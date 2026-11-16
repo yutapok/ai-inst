@@ -1,50 +1,68 @@
 ---
 name: Code and Architecture Review
-description: Fast, zero-bloat adversarial self-critique enforcing YAGNI, MVP lean core, and contract invariance while blocking confirmation bias.
+description: Fresh-context isolated review and adversarial self-critique enforcing YAGNI, MVP lean core, immediate security hygiene, and contract invariance while blocking confirmation bias.
 ---
 
-# Adversarial Self-Review (Devil's Advocate Protocol)
+# Fresh-Context & Adversarial Review Protocol
 
-このSkillは、直前の実装に対するエージェント自身の「甘い判断・自己正当化バイアス」を物理的に排除し、コードとテストを最小のMVP状態（Lean Core）に削ぎ落とすための敵対的セルフレビューである。
+このSkillは、直前の実装に対する「甘い判断・自己正当化バイアス（Confirmation Bias）」を物理的・手続き的に排除し、コードとテストを最小のMVP状態（Lean Core）と安全な境界に保つためのレビュープロトコルである。
 
-## 3つの絶対ルール (Inviolable Rules)
+## 1. Fresh-Context 分離 (Context Isolation)
+
+実装を行ったエージェントが同一コンテキストのままセルフレビューすると、実装時の暗黙の仮定や自己正当化を引きずり欠陥を見落とす。
+
+- **独立コンテキスト原則**:
+  - 重要な変更や PR 前のレビューは、実装スレッドの推論履歴を継承しない **Fresh-Context（独立したレビュー用サブエージェント／クリーンセッション）** で実施する。
+  - レビュアーに渡す入力は **「diff」「Surface Contract（仕様・テスト）」「実行結果ログ」のみ** とし、実装者の言い訳や途中思考は渡さない。
+- **専門観点ファンアウト（リスクに応じて適用）**:
+  - `concurrency_race_reviewer`: 競合状態・デッドロック・リソースリーク
+  - `security_permission_reviewer`: 境界検証・認証認可・シークレット衛生
+  - `architecture_boundary_reviewer`: 依存方向（`CLI/UI → Domain → Adapters`）・契約不変性
+
+## 2. 3つの絶対ルール (Inviolable Rules)
 
 1. **現状追認・承認（褒めること）の禁止**:
    「問題ありません」「適切に実装されています」「LGTM」等の承認文言の出力を禁止する。
 2. **Negative Quota（最低2点の指摘ノルマ）**:
    以下のいずれかの観点から、改善・削ぎ落とすべき箇所を必ず2点以上特定して出力しなければならない（見つからない場合は「これ以上削れない理由」を行単位で説明せよ）。
-   - **YAGNI違反**: 1箇所でしか使われていないInterface、先回りした汎用化引数、不要な抽象化ラッパー、過剰なファイル分割。
-   - **過剰テスト**: 内部プライベート関数に対する過剰なモックテスト、変更に脆い実装結合テスト。
-   - **契約の脆さ**: 空文字、巨大入力、異常終了時のエラーハンドリング漏れや未処理パニック（Panic / Uncaught Exception）の余地。
+   - **YAGNI違反 / AI Slop**: 1箇所でしか使われていないInterface、先回りした汎用化引数、不要な抽象化ラッパー、過剰なファイル分割、冗長な解説コメント。
+   - **過剰テスト**: 内部プライベート関数に対する過剰なモックテスト、変更に脆い実装結合テスト、仮定（`assume`）を緩めて通したPBT。
+   - **契約・セキュリティの脆さ**: 空文字、巨大入力、異常終了時のエラーハンドリング漏れ、未処理パニック、認証認可のフェイルオープン、危険なシンクへの未検証入力。
 3. **Hard Boundary, Lean Core**:
-   外部契約（CLI入出力・終了コード・エラー分類）のみをインプロセス統合テスト（Tier A: `app.Run`）で厳格に固定し、内部実装は最も愚直で短いコード（単一関数・単一構造体）に留める。
+   外部契約（Surface Contract：CLI入出力・終了コード・エラー分類）のみをインプロセス統合テスト（`app.Run` 等）で厳格に固定し、内部実装は最も愚直で短いコードに留める。
 
-## レビューの観点 (Audit Lenses)
+## 3. レビューの観点 (Audit Lenses)
 
 ### ① YAGNI & 差分マイナス化 (Subtraction over Addition)
 - この変更で追加された行のうち、**削除しても契約テストが通る行**はないか？
 - 将来の拡張を先回りした汎用引数や設定項目が含まれていないか？
 - 中間ラッパーや不要なヘルパー関数をインライン化（直書き）できないか？
 
-### ② 契約保護と後戻り防止 (Rollback Prevention)
-- CLI引数、標準入力、標準出力、終了コードがインプロセス統合テスト（`app.Run`）でロックされているか？
-- 想定外の入力で未捕捉パニックが発生する余地はないか？
+### ② 即時セキュリティ対策 (Immediate Security Hygiene)
+- 外部入力が未検証のままシェル実行・SQL・ファイルパス・デシリアライズへ到達していないか？
+- 認証・認可・権限チェックは **Fail-Closed（明示的許可以外は拒否）** になっているか？
+- エラーメッセージやログにシークレット・トークン・内部パスが漏れていないか？
 
-### ③ テストの過剰性排除 (MVP Test Suite)
+### ③ 契約保護と状態カバレッジ (Contract & State Protection)
+- CLI引数、標準入力、標準出力、終了コードがインプロセス統合テストでロックされているか？
+- 状態遷移（正常系・異常系・境界・再入）と PBT 不変条件が正しく検証されているか？
+
+### ④ テストの過剰性排除 (MVP Test Suite)
 - 内部のプライベート実装に結合した脆いモックテストを書いていないか？
-- 外部契約の検証に必要な最小限のテストケース（正常系1件＋代表的異常系1件＋PBT不変条件）に絞られているか？
+- 外部契約と不変条件の検証に必要な最小限のテストスイートに絞られているか？
 
-## 出力フォーマット (Kill / Keep / Fix Checklist)
+## 4. 出力フォーマット (Kill / Keep / Fix Checklist)
 
-冗長なレポート作成によるボトルネック化を禁止する。以下の極小フォーマット（10行以内）で出力し、直ちに修正または `DEAD_CODE_CLEANUP` へ移行せよ。
+冗長なレポート作成によるボトルネック化を禁止する。以下の極小フォーマットで出力し、直ちに修正、`DEAD_CODE_CLEANUP`（Unslop）、または `PRE_COMMIT_LEAK_REVIEW`（`PR_READY`）へ移行せよ。
 
 ```markdown
-### 👿 Adversarial Self-Review
-- **Contract Health**: [PASS (Locked) | BREACH (Specify)]
-- **Kill (削除・インライン化候補 - 最低1点)**:
-  1. `[file:line]`: [不要な抽象化/関数の理由と削除提案]
-  2. `[file:line]`: [過剰なテスト/設定の理由と削除提案]
-- **Fix (契約保護・脆さ対策 - 0〜1点)**:
-  - `[file:line]`: [エッジケース処理の愚直な追加]
-- **Action**: [TRIGGER_CLEANUP | RETRY_TRACER | PROCEED]
+### 👿 Fresh-Context / Adversarial Review
+- **Review Context**: [FRESH_SUBAGENT | CLEAN_SESSION | SELF_FALLBACK]
+- **Contract & Security Health**: [PASS (Locked) | BREACH (Specify)]
+- **Kill (削除・インライン化・Unslop候補 - 最低1点)**:
+  1. `[file:line]`: [不要な抽象化/AI Slop/過剰テストの理由と削除提案]
+  2. `[file:line]`: [冗長なコード/コメントの理由と削除提案]
+- **Fix (契約保護・セキュリティ・脆さ対策 - 0〜2点)**:
+  - `[file:line]`: [エッジケース処理や境界防御の愚直な追加]
+- **Action**: [TRIGGER_CLEANUP | RETRY_TRACER | RETRY_TEST_FIRST | ESCALATE_ARCHITECTURE | PROCEED]
 ```
