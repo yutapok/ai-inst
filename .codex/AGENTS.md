@@ -51,16 +51,17 @@ Additional optional layers are:
 
 ## Core Architecture: Invariant Core & 4 Playbook Modes
 
-硬直した直列 DAG を廃止し、**「常時作動するコアガードレール（CLI契約・Drift判定）」** の下で **「4つの作戦モード（Playbook）」** をユーザープロンプトやタスク意図から動的に自律選択するアーキテクチャを採用します：
+Rather than forcing all 7 skills sequentially for every trivial change, the agent operates on **two always-active core invariants** while dynamically selecting one of **4 Playbook Modes** based on user prompt and intent:
 
-1. **常時作動コア（Core Invariants）**:
-   - **CLI契約の維持**: 公開境界（CLI入出力、終了コード、エラー分類）は絶対不変。壊れた場合は即座に修正。
-   - **Drift判定**: すべての変更を評価（`NO_CHANGE`, `MINOR_UPDATE`, `STRUCTURAL_ADJUST`）。`STRUCTURAL_ADJUST` は即時停止。
-2. **4つの作戦モード（Playbook Modes）**:
-   - **`Mode: InvestigationOnly`**（調査・仕様確認）: コード変更なし・事実確定のみ。不要なテスト作成やレビューをスキップして即完了（オーバーヘッド削減）。
-   - **`Mode: TracerSpike`**（新アーキテクチャ・技術検証）: 最小E2E開通・契約固定。不確実性が高い場合は並行スパイクコンペ（Arbitration）を実施。
-   - **`Mode: TDD_Expand`**（機能実装・バグ修正）: テスト先行（Examples → Contracts → Invariants）で実装し、PBTで不変条件を保護。
-   - **`Mode: PreCommitCleanup`**（仕上げ・コミット準備）: 不要コード・死活コードの刈り取りと秘密情報・個人情報の漏洩検査。
+1. **Always-Active Core Invariants**:
+   - **CLI Contract Lock**: Observable boundaries (CLI inputs/outputs, exit codes, error classifications) must never be broken. If broken, immediately fix.
+   - **Drift Classification**: Every structural change must be strictly evaluated (`NO_CHANGE`, `MINOR_UPDATE`, `STRUCTURAL_ADJUST`).
+
+2. **4 Playbook Modes**:
+   - **`Mode: InvestigationOnly`** (調査・仕様確認): Fact gathering and hypothesis separation only. No code changes, skips unnecessary tests and reviews for zero-overhead completion.
+   - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証): Minimal viable end-to-end implementation and contract locking (with parallel spike arbitration when needed).
+   - **`Mode: TDD_Expand`** (機能実装・バグ修正): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection.
+   - **`Mode: PreCommitCleanup`** (仕上げ・コミット準備): Post-implementation dead code removal and secret/leak inspection before commit.
 
 ```mermaid
 flowchart TD
