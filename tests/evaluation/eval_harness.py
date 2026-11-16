@@ -39,6 +39,11 @@ class SharedWorkspaceMutationError(Exception):
     pass
 
 
+class ContextIsolationViolationError(Exception):
+    """Raised when a Fresh-Context Review node is invoked with inherited author reasoning."""
+    pass
+
+
 class StateGraphSimulator:
     """Deterministic state machine simulator for ai-inst workflow graph."""
 
@@ -99,11 +104,24 @@ class StateGraphSimulator:
 
         return self.current_state
 
-    def dispatch_subagents(self, roles: List[str], workspace_mode: str = "branch") -> Dict[str, Any]:
-        """Dispatch subagents according to node topology and active execution profile."""
+    def dispatch_subagents(
+        self,
+        roles: List[str],
+        workspace_mode: str = "branch",
+        inherit_author_context: bool = False,
+    ) -> Dict[str, Any]:
+        """Dispatch subagents according to node topology, isolation policy, and active execution profile."""
         profile_config = self.profiles[self.profile]
         node_info = self.nodes.get(self.current_state, {})
         node_topology = node_info.get("execution_topology", "SINGLE_AGENT")
+        isolation_policy = node_info.get("isolation_policy", {})
+
+        # Fresh-Context Review policy check: reject inherited author reasoning
+        if isolation_policy.get("fresh_context") and inherit_author_context:
+            raise ContextIsolationViolationError(
+                f"State '{self.current_state}' enforces Fresh-Context isolation; "
+                f"cannot dispatch reviewers with inherited author reasoning."
+            )
 
         # Economy mode: always collapse to sequential single-agent (token saving lever)
         if not profile_config.get("allow_subagents", True) or self.profile == "economy":
@@ -130,8 +148,25 @@ class StateGraphSimulator:
             "spawned": len(actual_workers),
             "workers": actual_workers,
             "workspace_mode": workspace_mode,
-            "topology": node_topology
+            "topology": node_topology,
+            "fresh_context": bool(isolation_policy.get("fresh_context", False)),
         }
+
+    def run_arena_comparison(self, candidates: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Run Arena comparison in TRACER_BULLET enforcing isolated branches and contract arbitration."""
+        node_info = self.nodes.get(self.current_state, {})
+        arena_policy = node_info.get("arena_policy", {})
+        if not arena_policy.get("enabled"):
+            raise TransitionRejectedError(
+                f"Arena comparison is not enabled in state '{self.current_state}'."
+            )
+        if arena_policy.get("require_isolated_branches"):
+            for candidate in candidates:
+                if not candidate.get("isolated_branch", True):
+                    raise SharedWorkspaceMutationError(
+                        f"Arena candidate '{candidate.get('branch')}' must run in an isolated branch."
+                    )
+        return self.arbitrate_tracer_spikes(candidates)
 
     @staticmethod
     def reduce_investigation_facts(worker_fact_sheets: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -358,6 +393,99 @@ class EvaluationHarnessScenarios(unittest.TestCase):
         with self.assertRaises(SharedWorkspaceMutationError):
             sim.dispatch_subagents(["worker_1", "worker_2"], workspace_mode="inherit")
 
+    def test_scenario_10_requirements_learning_feedback_transitions(self):
+        """Scenario 10 (Requirements Learning): Ambiguity or spec gaps route back to INVESTIGATION."""
+        sim = StateGraphSimulator()
+
+        # 1. TRACER_BULLET -> INVESTIGATION on REQUIREMENTS_AMBIGUOUS
+        sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+        sim.transition("INVESTIGATION", condition="REQUIREMENTS_AMBIGUOUS")
+        self.assertEqual(sim.current_state, "INVESTIGATION")
+
+        # 2. TEST_FIRST -> INVESTIGATION on SPEC_GAP_DISCOVERED
+        sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+        sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
+        sim.transition("INVESTIGATION", condition="SPEC_GAP_DISCOVERED")
+        self.assertEqual(sim.current_state, "INVESTIGATION")
+
+        # 3. REVIEW -> INVESTIGATION on REQUIREMENTS_DRIFT
+        sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+        sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
+        sim.transition("REVIEW", condition="TESTS_EXPANDED")
+        sim.transition("INVESTIGATION", condition="REQUIREMENTS_DRIFT")
+        self.assertEqual(sim.current_state, "INVESTIGATION")
+
+    def test_scenario_11_fresh_context_review_isolation(self):
+        """Scenario 11 (Fresh-Context Review): Blocks inherited author reasoning and allows isolated review."""
+        sim = StateGraphSimulator(profile="balanced")
+        sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+        sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
+        sim.transition("REVIEW", condition="TESTS_EXPANDED")
+
+        with self.assertRaises(ContextIsolationViolationError):
+            sim.dispatch_subagents(
+                ["fresh_context_reviewer"],
+                workspace_mode="branch",
+                inherit_author_context=True,
+            )
+
+        dispatch = sim.dispatch_subagents(
+            ["fresh_context_reviewer", "security_permission_reviewer"],
+            workspace_mode="branch",
+            inherit_author_context=False,
+        )
+        self.assertEqual(dispatch["status"], "DISPATCHED")
+        self.assertTrue(dispatch["fresh_context"])
+
+    def test_scenario_12_arena_comparison_integration(self):
+        """Scenario 12 (Arena Comparison): Enforces isolated branches and selects winning spike."""
+        sim = StateGraphSimulator(profile="deep_parallel")
+        sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+
+        # Non-isolated candidate must be rejected
+        with self.assertRaises(SharedWorkspaceMutationError):
+            sim.run_arena_comparison([
+                {"branch": "shared", "isolated_branch": False, "contract_test_passed": True, "diff_lines": 10, "drift": "NO_CHANGE"}
+            ])
+
+        result = sim.run_arena_comparison([
+            {"branch": "arena/option_a", "isolated_branch": True, "contract_test_passed": True, "diff_lines": 42, "drift": "NO_CHANGE"},
+            {"branch": "arena/option_b", "isolated_branch": True, "contract_test_passed": True, "diff_lines": 25, "drift": "MINOR_UPDATE"},
+        ])
+        self.assertEqual(result["status"], "ARBITRATION_SUCCESS")
+        self.assertEqual(result["winner"], "arena/option_a")
+
+        sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
+        self.assertEqual(sim.current_state, "TEST_FIRST")
+
+    def test_scenario_13_pr_ready_goal_and_review_return_edges(self):
+        """Scenario 13 (PR_READY & PR Review Return): Reaches PR_READY and handles PR review feedback loops."""
+        sim = StateGraphSimulator()
+        sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+        sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
+        sim.transition("REVIEW", condition="TESTS_EXPANDED")
+        sim.transition("ARCHITECTURE", condition="QUALITY_CLEARED")
+        sim.transition("DEAD_CODE_CLEANUP", condition="NO_CHANGE_OR_MINOR")
+        sim.transition("PRE_COMMIT_LEAK_REVIEW", condition="CLEANUP_DONE")
+        sim.transition("PR_READY", condition="PR_PACKET_READY")
+
+        self.assertEqual(sim.current_state, "PR_READY")
+        self.assertFalse(sim.is_halted)
+
+        # PR review requests rework -> TRACER_BULLET
+        sim.transition("TRACER_BULLET", condition="PR_REVIEW_REWORK")
+        self.assertEqual(sim.current_state, "TRACER_BULLET")
+
+        # Complete loop again to PR_READY and test PR_REVIEW_CHANGES_REQUESTED -> INVESTIGATION
+        sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
+        sim.transition("REVIEW", condition="TESTS_EXPANDED")
+        sim.transition("ARCHITECTURE", condition="QUALITY_CLEARED")
+        sim.transition("DEAD_CODE_CLEANUP", condition="NO_CHANGE_OR_MINOR")
+        sim.transition("PRE_COMMIT_LEAK_REVIEW", condition="CLEANUP_DONE")
+        sim.transition("PR_READY", condition="PR_PACKET_READY")
+        sim.transition("INVESTIGATION", condition="PR_REVIEW_CHANGES_REQUESTED")
+        self.assertEqual(sim.current_state, "INVESTIGATION")
+
 
 def run_evaluation():
     suite = unittest.TestLoader().loadTestsFromTestCase(EvaluationHarnessScenarios)
@@ -365,7 +493,7 @@ def run_evaluation():
     result = runner.run(suite)
     if not result.wasSuccessful():
         sys.exit(1)
-    print("\n[SUCCESS] Deterministic Simulation Evaluation (9 Scenarios) completed with 0 violations.")
+    print("\n[SUCCESS] Deterministic Simulation Evaluation (13 Scenarios) completed with 0 violations.")
 
 
 if __name__ == "__main__":

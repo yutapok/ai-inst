@@ -29,6 +29,7 @@ EXPECTED_NODES = {
     "ARCHITECTURE",
     "DEAD_CODE_CLEANUP",
     "PRE_COMMIT_LEAK_REVIEW",
+    "PR_READY",
     "HUMAN_DECISION",
 }
 
@@ -42,7 +43,7 @@ class CanonicalGraphManifestTests(unittest.TestCase):
 
     def test_schema_structure_and_nodes(self):
         """Verify top-level structure, version, entry node, and node presence."""
-        self.assertEqual(self.manifest.get("schema_version"), "2.0.0")
+        self.assertEqual(self.manifest.get("schema_version"), "3.0.0")
         self.assertEqual(self.manifest.get("graph_id"), "ai_inst_portable_loop")
         self.assertEqual(self.manifest.get("entry_node"), "INVESTIGATION")
 
@@ -72,6 +73,12 @@ class CanonicalGraphManifestTests(unittest.TestCase):
                 self.assertEqual(node_data["permission_level"], "TERMINAL_HALT")
                 self.assertEqual(node_data["execution_topology"], "HUMAN_GATE")
                 self.assertIsNone(node_data["skill"])
+            elif node_id == "PR_READY":
+                self.assertFalse(node_data["human_gate"])
+                self.assertTrue(node_data.get("terminal_goal"))
+                self.assertEqual(node_data["permission_level"], "READ_ONLY")
+                self.assertEqual(node_data["execution_topology"], "SINGLE_AGENT")
+                self.assertIsNone(node_data["skill"])
             else:
                 self.assertFalse(node_data["human_gate"])
                 self.assertIsNotNone(node_data["skill"])
@@ -80,6 +87,15 @@ class CanonicalGraphManifestTests(unittest.TestCase):
                     skill_path.is_file(),
                     f"Referenced skill file does not exist: {skill_path}",
                 )
+
+        # Verify v3 node-level policies
+        review_isolation = nodes["REVIEW"].get("isolation_policy", {})
+        self.assertTrue(review_isolation.get("fresh_context"))
+        self.assertTrue(review_isolation.get("exclude_author_reasoning"))
+
+        arena_policy = nodes["TRACER_BULLET"].get("arena_policy", {})
+        self.assertTrue(arena_policy.get("enabled"))
+        self.assertTrue(arena_policy.get("require_isolated_branches"))
 
     def test_edge_definitions_and_conditions(self):
         """Verify edge schema, valid node endpoints, and recognized types."""
@@ -100,6 +116,19 @@ class CanonicalGraphManifestTests(unittest.TestCase):
         self.assertEqual(halt_edges[0]["from"], "ARCHITECTURE")
         self.assertEqual(halt_edges[0]["to"], "HUMAN_DECISION")
         self.assertEqual(halt_edges[0]["condition"], "STRUCTURAL_ADJUST")
+
+        # Check v3 requirements learning feedback edges, PR_READY goal edge, and PR review return edges
+        edge_triples = {(e["from"], e["to"], e["condition"]) for e in edges}
+        expected_v3_edges = {
+            ("TRACER_BULLET", "INVESTIGATION", "REQUIREMENTS_AMBIGUOUS"),
+            ("TEST_FIRST", "INVESTIGATION", "SPEC_GAP_DISCOVERED"),
+            ("REVIEW", "INVESTIGATION", "REQUIREMENTS_DRIFT"),
+            ("PRE_COMMIT_LEAK_REVIEW", "PR_READY", "PR_PACKET_READY"),
+            ("PR_READY", "INVESTIGATION", "PR_REVIEW_CHANGES_REQUESTED"),
+            ("PR_READY", "TRACER_BULLET", "PR_REVIEW_REWORK"),
+        }
+        for triple in expected_v3_edges:
+            self.assertIn(triple, edge_triples, f"Missing v3 edge: {triple}")
 
     def test_graph_reachability_and_safety_invariants(self):
         """Verify reachability from entry node and path to exits."""
@@ -129,8 +158,8 @@ class CanonicalGraphManifestTests(unittest.TestCase):
             f"Unreachable nodes from INVESTIGATION: {EXPECTED_NODES - visited}",
         )
 
-        # 2. Safety: Every non-terminal node must have an outgoing path to HUMAN_DECISION or PRE_COMMIT_LEAK_REVIEW
-        exit_nodes = {"HUMAN_DECISION", "PRE_COMMIT_LEAK_REVIEW"}
+        # 2. Safety: Every non-terminal node must have an outgoing path to HUMAN_DECISION, PRE_COMMIT_LEAK_REVIEW, or PR_READY
+        exit_nodes = {"HUMAN_DECISION", "PRE_COMMIT_LEAK_REVIEW", "PR_READY"}
         can_reach_exit = set(exit_nodes)
         queue = deque(exit_nodes)
         while queue:

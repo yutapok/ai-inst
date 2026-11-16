@@ -32,7 +32,7 @@ class CapabilityTiersTests(unittest.TestCase):
 
     def test_tier_definitions(self):
         """Verify presence of 3 standard tiers and schema version."""
-        self.assertEqual(self.data.get("schema_version"), "1.1.0")
+        self.assertEqual(self.data.get("schema_version"), "1.2.0")
         tiers = self.data.get("tiers", {})
         self.assertEqual(set(tiers.keys()), EXPECTED_TIERS)
 
@@ -89,6 +89,20 @@ class CapabilityTiersTests(unittest.TestCase):
         for role in declared_roles:
             self.assertIn(role, role_mapping, f"Declared subagent role '{role}' missing tier mapping")
             self.assertIn(role_mapping[role], EXPECTED_TIERS)
+
+    def test_v3_isolation_and_arena_policies(self):
+        """Verify v3 Fresh-Context isolation and Arena comparison tier policies."""
+        isolation = self.data.get("fresh_context_isolation_policy", {})
+        self.assertIn("REVIEW", isolation.get("enforced_nodes", []))
+        self.assertEqual(isolation.get("minimum_tier"), "frontier")
+        self.assertEqual(isolation.get("fallback_tier"), "standard")
+        self.assertTrue(isolation.get("exclude_author_reasoning"))
+
+        arena = self.data.get("arena_comparison_policy", {})
+        self.assertIn("TRACER_BULLET", arena.get("enforced_nodes", []))
+        self.assertEqual(arena.get("worker_tier"), "standard")
+        self.assertEqual(arena.get("arbiter_tier"), "frontier")
+        self.assertTrue(arena.get("require_isolated_branches"))
 
     def test_vendor_neutrality(self):
         """Ensure no vendor-specific model strings leak into tiers.json."""

@@ -1,7 +1,7 @@
 {
-  "schema_version": "2.0.0",
+  "schema_version": "3.0.0",
   "graph_id": "ai_inst_portable_loop",
-  "description": "Canonical State Transition Graph for Agentic Architecture Pattern",
+  "description": "Canonical State Transition Graph (v3) for Agentic Architecture Pattern with Requirements Learning, Fresh-Context Review, Arena Comparison, and PR_READY Goal",
   "entry_node": "INVESTIGATION",
   "execution_profiles": {
     "economy": {
@@ -36,8 +36,14 @@
       "human_gate": false,
       "execution_topology": "HYBRID_COMPETITIVE",
       "fan_in_policy": "ARBITRATION_BY_CONTRACT",
-      "subagent_roles": ["tracer_spike_worker"],
-      "description": "Minimal viable end-to-end implementation and contract locking"
+      "subagent_roles": ["tracer_spike_worker", "arena_arbiter"],
+      "arena_policy": {
+        "enabled": true,
+        "require_isolated_branches": true,
+        "selection_criteria": ["contract_test_passed", "minimal_architecture_drift", "minimal_diff_lines"],
+        "description": "Arena comparison: evaluate competing tracer implementations in isolated branches and select winner by contract pass rate and minimal drift"
+      },
+      "description": "Minimal viable end-to-end implementation, contract locking, and Arena spike arbitration"
     },
     "TEST_FIRST": {
       "skill": "skills/test-first/SKILL.md",
@@ -54,8 +60,14 @@
       "human_gate": false,
       "execution_topology": "MULTI_AGENT_FAN_OUT",
       "fan_in_policy": "RISK_LEDGER_MERGE",
-      "subagent_roles": ["concurrency_race_reviewer", "security_permission_reviewer", "architecture_boundary_reviewer"],
-      "description": "Adversarial self-critique (Devil's Advocate), YAGNI elimination, Negative Quota, and contract invariance"
+      "subagent_roles": ["concurrency_race_reviewer", "security_permission_reviewer", "architecture_boundary_reviewer", "fresh_context_reviewer"],
+      "isolation_policy": {
+        "fresh_context": true,
+        "exclude_author_reasoning": true,
+        "allowed_inputs": ["git_diff", "contract_spec", "test_results"],
+        "description": "Fresh-Context Review: reviewers operate in an isolated context without author reasoning to prevent confirmation bias"
+      },
+      "description": "Fresh-Context adversarial self-critique (Devil's Advocate), YAGNI elimination, Negative Quota, and contract invariance"
     },
     "ARCHITECTURE": {
       "skill": "skills/architecture/SKILL.md",
@@ -82,7 +94,17 @@
       "execution_topology": "SINGLE_AGENT",
       "fan_in_policy": "NOT_APPLICABLE",
       "subagent_roles": [],
-      "description": "Pre-commit leak, privacy, secret exposure review"
+      "description": "Pre-commit leak, privacy, secret exposure review and PR packet assembly"
+    },
+    "PR_READY": {
+      "skill": null,
+      "permission_level": "READ_ONLY",
+      "human_gate": false,
+      "terminal_goal": true,
+      "execution_topology": "SINGLE_AGENT",
+      "fan_in_policy": "NOT_APPLICABLE",
+      "subagent_roles": [],
+      "description": "Coding terminal goal: verified PR packet ready for human/PR review"
     },
     "HUMAN_DECISION": {
       "skill": null,
@@ -131,11 +153,25 @@
       "description": "Observable contract locked, expand test coverage"
     },
     {
+      "from": "TRACER_BULLET",
+      "to": "INVESTIGATION",
+      "type": "BACK_EDGE",
+      "condition": "REQUIREMENTS_AMBIGUOUS",
+      "description": "Requirements ambiguity or missing assumption discovered during tracer bullet, feed back to investigation"
+    },
+    {
       "from": "TEST_FIRST",
       "to": "REVIEW",
       "type": "FORWARD",
       "condition": "TESTS_EXPANDED",
       "description": "Tests expanded and passing, review implementation"
+    },
+    {
+      "from": "TEST_FIRST",
+      "to": "INVESTIGATION",
+      "type": "BACK_EDGE",
+      "condition": "SPEC_GAP_DISCOVERED",
+      "description": "Specification gap or invariant mismatch discovered during test/PBT expansion, feed back to investigation"
     },
     {
       "from": "REVIEW",
@@ -150,6 +186,13 @@
       "type": "BACK_EDGE",
       "condition": "DEFECT_FOUND",
       "description": "Defect or broken contract discovered, rework tracer bullet"
+    },
+    {
+      "from": "REVIEW",
+      "to": "INVESTIGATION",
+      "type": "BACK_EDGE",
+      "condition": "REQUIREMENTS_DRIFT",
+      "description": "Fresh-context review uncovers requirements misunderstanding, feed back to investigation"
     },
     {
       "from": "REVIEW",
@@ -188,10 +231,31 @@
     },
     {
       "from": "PRE_COMMIT_LEAK_REVIEW",
+      "to": "PR_READY",
+      "type": "FORWARD",
+      "condition": "PR_PACKET_READY",
+      "description": "Pre-commit leak review passed and PR packet assembled, coding terminal goal PR_READY reached"
+    },
+    {
+      "from": "PRE_COMMIT_LEAK_REVIEW",
       "to": "INVESTIGATION",
       "type": "FORWARD",
       "condition": "CYCLE_COMPLETE",
       "description": "Commit completed, ready for next loop cycle"
+    },
+    {
+      "from": "PR_READY",
+      "to": "INVESTIGATION",
+      "type": "BACK_EDGE",
+      "condition": "PR_REVIEW_CHANGES_REQUESTED",
+      "description": "PR review feedback requires requirement clarification or re-investigation"
+    },
+    {
+      "from": "PR_READY",
+      "to": "TRACER_BULLET",
+      "type": "BACK_EDGE",
+      "condition": "PR_REVIEW_REWORK",
+      "description": "PR review feedback requires targeted implementation rework via tracer bullet"
     }
   ]
 }

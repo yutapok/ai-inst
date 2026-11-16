@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.1.0",
-  "description": "Capability Tier definitions and fallback degradation policies for AI agents",
+  "schema_version": "1.2.0",
+  "description": "Capability Tier definitions, Fresh-Context isolation, Arena policies, and fallback degradation policies for AI agents",
   "tiers": {
     "routine": {
       "level": 1,
@@ -22,6 +22,7 @@
       "description": "Core coding and testing tasks including tracer bullets, test expansion, and dead code cleanup",
       "target_tasks": [
         "tracer_bullet_implementation",
+        "arena_spike_execution",
         "test_first_expansion",
         "property_based_testing",
         "dead_code_cleanup"
@@ -40,7 +41,9 @@
         "cross_module_impact_investigation",
         "architecture_drift_governance",
         "adr_drafting",
-        "spec_provocation_review"
+        "spec_provocation_review",
+        "fresh_context_adversarial_review",
+        "arena_arbitration"
       ],
       "model_traits": {
         "reasoning_intensity": "high",
@@ -63,6 +66,7 @@
     "ARCHITECTURE": "frontier",
     "DEAD_CODE_CLEANUP": "standard",
     "PRE_COMMIT_LEAK_REVIEW": "routine",
+    "PR_READY": "routine",
     "HUMAN_DECISION": null
   },
   "subagent_role_tier_mapping": {
@@ -70,8 +74,24 @@
     "log_history_analyst": "standard",
     "external_doc_researcher": "routine",
     "tracer_spike_worker": "standard",
+    "arena_arbiter": "frontier",
     "concurrency_race_reviewer": "frontier",
     "security_permission_reviewer": "frontier",
-    "architecture_boundary_reviewer": "frontier"
+    "architecture_boundary_reviewer": "frontier",
+    "fresh_context_reviewer": "frontier"
+  },
+  "fresh_context_isolation_policy": {
+    "enforced_nodes": ["REVIEW"],
+    "minimum_tier": "frontier",
+    "fallback_tier": "standard",
+    "exclude_author_reasoning": true,
+    "description": "Reviewers run in a fresh context without author reasoning to eliminate confirmation bias."
+  },
+  "arena_comparison_policy": {
+    "enforced_nodes": ["TRACER_BULLET"],
+    "worker_tier": "standard",
+    "arbiter_tier": "frontier",
+    "require_isolated_branches": true,
+    "description": "Competitive spikes execute on isolated branches at standard tier and are arbitrated by contract pass rate and minimal drift."
   }
 }
