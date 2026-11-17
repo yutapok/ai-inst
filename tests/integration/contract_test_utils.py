@@ -26,6 +26,11 @@ class ContractTestCase(unittest.TestCase):
     _encompassed_packages: set = set()
 
     @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls._encompassed_packages = set()
+
+    @classmethod
     def tearDownClass(cls) -> None:
         super().tearDownClass()
         if cls._encompassed_packages:
@@ -48,7 +53,7 @@ class ContractTestCase(unittest.TestCase):
         then: str,
     ) -> None:
         for pkg in packages:
-            self._encompassed_packages.add(pkg)
+            type(self)._encompassed_packages.add(pkg)
         pkgs_str = ", ".join(packages)
         print("\n=== CLI Contract Execution ===")
         print(f"[Scenario]: {scenario_id}")

@@ -32,6 +32,12 @@ Depending on the user's request, identify the primary mode:
 # Investigation Report: [Title]
 **Mode**: [BUG_FIX | IMPACT | SECURITY | RESEARCH]
 
+## 0. Problem Frame (Who / Why / Outcome)
+- **Target Actor & Context (Who)**: [誰が・どんな状況で使うか]
+- **Job & Pain (As-Is / JTBD)**: [片付けたい用事と現状の摩擦]
+- **Desired Outcome (Why / To-Be)**: [Output ではなく、誰の何がどう変われば成功か]
+- **HMW & Non-Goals**: [どうすれば達成できるかの問い / 今回やらないこと]
+
 ## 1. Facts & Observations
 - [List of observable evidence gathered]
 

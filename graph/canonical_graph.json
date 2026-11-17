@@ -237,13 +237,6 @@
       "description": "Pre-commit leak review passed and PR packet assembled, coding terminal goal PR_READY reached"
     },
     {
-      "from": "PRE_COMMIT_LEAK_REVIEW",
-      "to": "INVESTIGATION",
-      "type": "FORWARD",
-      "condition": "CYCLE_COMPLETE",
-      "description": "Commit completed, ready for next loop cycle"
-    },
-    {
       "from": "PR_READY",
       "to": "INVESTIGATION",
       "type": "BACK_EDGE",

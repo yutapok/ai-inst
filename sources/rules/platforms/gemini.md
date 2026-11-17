@@ -27,6 +27,8 @@ Antigravity 2.0 equips the agent with first-class primitives: **Artifacts**, **S
   - **Competitive Tracer Spikes**: In `TRACER_BULLET` (Stage 2 Ambiguity Collapse), spawn competing technical approaches across separate branch workspaces. Use `python3 tools/orchestrator/arbiter.py` to automatically select the winning implementation based on Surface Contract test pass rate and minimal drift.
   - **Reactive Aggregation**: Do not poll. Rely on reactive wakeups. Aggregate parallel findings into a unified Markdown Artifact on Canvas, strip AI slop (**Unslop**), and drive the small slice to **`PR_READY`**.
 
+{{include: sections/next_action_contract.md}}
+
 {{include: sections/language_standards.md}}
 
 {{include: sections/architectural_guardrails.md}}

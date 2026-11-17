@@ -8,7 +8,7 @@ Our overarching goal is **Safe Velocity**: delivering verified, review-ready cha
    The source of truth lies in observable behavior. Lock the **Surface Contract** (CLI/API inputs, outputs, exit codes, error classifications, data boundaries) before expanding implementation.
 2. **Two-Stage Ambiguity Collapse**
    Collapse ambiguity in two explicit stages:
-   - *Stage 1 (Spec & Scope)*: Clarify goal, non-goals, surface contract, and acceptance criteria before coding.
+   - *Stage 1 (Problem Framing & Spec Collapse — Who / Why → What)*: Before jumping into solutions (`How`), clarify **for whom** (`Target Actor / Context of Use`), **why** (`Pain / JTBD / Desired Outcome`), and **Non-Goals** (`HCD` / `Double Diamond` Discover→Define), then lock the observable **Surface Contract** and acceptance criteria.
    - *Stage 2 (Execution)*: Resolve technical unknowns with a minimal local tracer spike rather than speculative up-front design.
 3. **Start Small, Expand Later (Small Slices → `PR_READY`)**
    Keep every change as a small, cohesive, reviewable slice targeting `PR_READY`. Do not aim for a complete architecture from the start.
@@ -30,7 +30,7 @@ Rather than forcing all 7 skills sequentially for every trivial change, the agen
    - **Drift Classification**: Every structural change must be strictly evaluated (`NO_CHANGE`, `MINOR_UPDATE`, `STRUCTURAL_ADJUST`).
 
 2. **4 Playbook Modes**:
-   - **`Mode: InvestigationOnly`** (調査・仕様確認 / Stage 1 Ambiguity Collapse): Fact gathering, hypothesis separation, and requirement clarification only. No code changes, skips unnecessary tests and reviews for zero-overhead completion.
+   - **`Mode: InvestigationOnly`** (調査・課題構造化 / Stage 1 Ambiguity Collapse): Problem framing (`Who / Why / Context / Outcome / Non-Goals` before `How`), fact gathering, hypothesis separation, and requirement clarification only. When a request starts with a technical `How` while beneficiary or outcome is unclear, stop and frame `Who / Why` via `skills/investigation/SKILL.md` (lightweight 1-line check allowed for explicit `KNOWN_PATH_BUGFIX`). No code changes, skips unnecessary tests and reviews for zero-overhead completion.
    - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証 / Stage 2 Ambiguity Collapse): Minimal viable end-to-end implementation and Surface Contract locking (with parallel spike arbitration when needed).
    - **`Mode: TDD_Expand`** (機能実装・バグ修正 / Small Slice): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection, followed by Fresh-Context Review.
    - **`Mode: PreCommitCleanup`** (仕上げ・PR準備): Post-implementation **Unslop** (dead code / bloat removal), secret/leak inspection, and **`PR_READY`** packet preparation.
@@ -163,6 +163,25 @@ The terminal goal of a coding cycle is **`PR_READY`**, not merely "edits complet
 - **Small Slices**: Keep each slice focused on one cohesive responsibility so diffs stay small and easy to review.
 - **Fresh-Context Review & Unslop**: Before declaring `PR_READY`, run a fresh-context review of the diff and remove AI slop (dead code, redundant comments, speculative abstractions).
 - **PR Packet**: Ensure tests pass, `Pre-Commit Leak Review` is clean, and a concise summary + `Verify:` command is ready for `dagent review` / human PR review.
+
+### 次のステップの提示規約 (Next Action Contract)
+
+タスクの節目やレビュー時には、常に次のアクションを以下の標準フォーマットで人間に提示します：
+
+- `1.` のみに `（推奨）` を付与する。
+- `1.` がコード変更を伴う場合、1コマンド・1観測点の `Verify:` 行を添える。
+- 独立して並列実行可能な後続作業には `（Async）` を先頭に付ける。
+- 状態トークン（`INVESTIGATION`, `TRACER_BULLET`, `TEST_FIRST`, `REVIEW`, `ARCHITECTURE`, `DEAD_CODE_CLEANUP`, `PRE_COMMIT_LEAK_REVIEW`, `PR_READY`, `HUMAN_DECISION`）を明記する。
+
+```markdown
+Current Read: [short status if needed]
+
+次のステップ:
+1. （推奨）[WORKFLOW_STATE]: [short action]
+   Verify: [one command + one observation point]
+2. [WORKFLOW_STATE]: （Async）[short action]
+3. [WORKFLOW_STATE]: [short action]
+```
 
 ## Optional Control Plane Integration (dagent)
 

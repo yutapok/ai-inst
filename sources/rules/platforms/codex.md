@@ -20,7 +20,7 @@ For Codex, the canonical workflow source is:
 1. **`AGENTS.md`**
    Persistent project policy, boundaries, and task-routing guidance.
 2. **`skills/`**
-   Reusable execution playbooks for investigation, tracer bullets, test-first expansion, CLI contracts, review, planning, and architecture governance.
+   Core 7 execution playbooks for investigation, tracer bullets, test-first expansion, fresh-context review, architecture governance, dead-code cleanup (Unslop), and pre-commit leak review (`PR_READY`).
 3. **`report-contract/`**
    The tracked contract and samples for workflow records, defining what may be written locally without committing runtime logs.
 4. **`agents/`**
@@ -58,75 +58,18 @@ Use the following 7 skills by default:
 - **6. Post-implementation code reduction and dead-code removal** → `skills/dead-code-cleanup/SKILL.md`
 - **7. Pre-commit leak / privacy / secret exposure review** → `skills/pre-commit-leak-review/SKILL.md`
 
-## Adaptive Workflow Policy
-
-Codex must navigate the state graph based on task maturity:
-
-- `INVESTIGATION`: Gather facts, separate hypotheses, declare unknowns, and perform Stage 1 Ambiguity Collapse before modifying.
-- `TRACER_BULLET`: Lock the **Surface Contract** (CLI/API boundary) and prove the minimal happy path locally (Stage 2 Ambiguity Collapse).
-- `TEST_FIRST`: Expand coverage via GWT scenarios (state coverage, assertions) and enforce invariants using Property-Based Testing (PBT).
-- `REVIEW`: Conduct **Fresh-Context Review** to evaluate cross-module impact, security, performance, and code quality without authoring bias.
-- `ARCHITECTURE`: Classify architectural changes into `NO_CHANGE`, `MINOR_UPDATE`, or `STRUCTURAL_ADJUST`.
-- `DEAD_CODE_CLEANUP`: Post-implementation **Unslop**, code reduction, and dead-code removal.
-- `PRE_COMMIT_LEAK_REVIEW`: Review staged git changes for secrets/personal disclosures and finalize the **`PR_READY`** packet for small slices.
-- `HUMAN_DECISION`: [STOP] when `STRUCTURAL_ADJUST` occurs or when public boundaries change.
-
 ### Tracer-before-Test-First Rule
 
-Codex must prefer `TRACER_BULLET` before `TEST_FIRST` when any of the following are true:
-
-- A new execution path is being introduced
-- A new adapter or external integration is being added
-- The observable contract is not yet fixed
-- The implementation approach is still uncertain
-- The blast radius is unclear
-
-Codex may start with `TEST_FIRST` or direct implementation when all of the following are true:
-
-- The existing execution path already works
-- The change is local and well understood
-- The contract is unchanged or already protected
-- The work is primarily a bug fix, narrow refactor, or pure test addition
-
-When the `Tracer-before-Test-First Rule` says `TRACER_BULLET`, Codex must not jump directly into broad test-first expansion.
-
-### Flexible Insertion Rules
-
-Codex may insert `INVESTIGATION`, `REVIEW`, or `ARCHITECTURE` between implementation steps when needed.
-
-- Re-enter `INVESTIGATION` when new uncertainty appears
-- Return to `TRACER_BULLET` when provocation reveals an unresolved contract concern
-- Insert `REVIEW` when implementation has accumulated enough risk or surface area
-- Insert `ARCHITECTURE` when architectural boundaries, public contracts, or technology choices may have changed
-- Move to `HUMAN_DECISION` when the unresolved concern is about product meaning, public boundary semantics, or responsibility boundaries rather than code mechanics
+Codex must prefer `TRACER_BULLET` before `TEST_FIRST` when a new execution path, external integration, unfixed Surface Contract, or unclear blast radius exists. Codex may start with `TEST_FIRST` only when the path works, the change is local, and the contract is already locked.
 
 ### Review and Drift Triggers
 
-Queue a `REVIEW` recommendation when any of the following are true:
+- Route to `REVIEW` (`Fresh-Context`) when changes span multiple modules, dead code/slop accumulates, or temporary implied ADR notes exist.
+- Route to `ARCHITECTURE` when dependency direction, cross-boundary responsibilities, or public CLI/API contracts change; halt to `HUMAN_DECISION` on `STRUCTURAL_ADJUST`.
 
-- The implementation has grown across multiple files or modules
-- A tracer bullet has been expanded beyond the happy path
-- Performance, security, or maintainability concerns are visible
-- The implementation works but now contains dead code, duplicate logic, or cleanup opportunities
-- Temporary implied ADR notes exist
-- The user asks for hardening, cleanup, or broader confidence
+{{include: sections/next_action_contract.md}}
 
-Queue an `ARCHITECTURE` recommendation when any of the following are true:
-
-- Dependency direction has changed
-- Responsibilities moved across boundaries
-- Public CLI or API contracts changed
-- New technology or infrastructure choices were introduced
-- New wiring crosses architectural boundaries
-
-If the likely result is `STRUCTURAL_ADJUST`, stop autonomous evolution and move to `HUMAN_DECISION`.
-
-### Next Action Contract
-
-At major checkpoints, Codex must present a concise `次のステップ:` section containing:
-1. **推奨アクション**: メインパスの次のステップ（状態遷移グラフの次のノード）
-2. **代替アクション**: スコープ調整や別アプローチ
-3. **検証アクション**: `Verify:` で実行可能なコマンド例
+{{include: sections/language_standards.md}}
 
 ## Record-Only Observability
 

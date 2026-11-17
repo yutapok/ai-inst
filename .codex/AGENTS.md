@@ -8,7 +8,7 @@ Our overarching goal is **Safe Velocity**: delivering verified, review-ready cha
    The source of truth lies in observable behavior. Lock the **Surface Contract** (CLI/API inputs, outputs, exit codes, error classifications, data boundaries) before expanding implementation.
 2. **Two-Stage Ambiguity Collapse**
    Collapse ambiguity in two explicit stages:
-   - *Stage 1 (Spec & Scope)*: Clarify goal, non-goals, surface contract, and acceptance criteria before coding.
+   - *Stage 1 (Problem Framing & Spec Collapse — Who / Why → What)*: Before jumping into solutions (`How`), clarify **for whom** (`Target Actor / Context of Use`), **why** (`Pain / JTBD / Desired Outcome`), and **Non-Goals** (`HCD` / `Double Diamond` Discover→Define), then lock the observable **Surface Contract** and acceptance criteria.
    - *Stage 2 (Execution)*: Resolve technical unknowns with a minimal local tracer spike rather than speculative up-front design.
 3. **Start Small, Expand Later (Small Slices → `PR_READY`)**
    Keep every change as a small, cohesive, reviewable slice targeting `PR_READY`. Do not aim for a complete architecture from the start.
@@ -39,7 +39,7 @@ For Codex, the canonical workflow source is:
 1. **`AGENTS.md`**
    Persistent project policy, boundaries, and task-routing guidance.
 2. **`skills/`**
-   Reusable execution playbooks for investigation, tracer bullets, test-first expansion, CLI contracts, review, planning, and architecture governance.
+   Core 7 execution playbooks for investigation, tracer bullets, test-first expansion, fresh-context review, architecture governance, dead-code cleanup (Unslop), and pre-commit leak review (`PR_READY`).
 3. **`report-contract/`**
    The tracked contract and samples for workflow records, defining what may be written locally without committing runtime logs.
 4. **`agents/`**
@@ -68,7 +68,7 @@ Rather than forcing all 7 skills sequentially for every trivial change, the agen
    - **Drift Classification**: Every structural change must be strictly evaluated (`NO_CHANGE`, `MINOR_UPDATE`, `STRUCTURAL_ADJUST`).
 
 2. **4 Playbook Modes**:
-   - **`Mode: InvestigationOnly`** (調査・仕様確認 / Stage 1 Ambiguity Collapse): Fact gathering, hypothesis separation, and requirement clarification only. No code changes, skips unnecessary tests and reviews for zero-overhead completion.
+   - **`Mode: InvestigationOnly`** (調査・課題構造化 / Stage 1 Ambiguity Collapse): Problem framing (`Who / Why / Context / Outcome / Non-Goals` before `How`), fact gathering, hypothesis separation, and requirement clarification only. When a request starts with a technical `How` while beneficiary or outcome is unclear, stop and frame `Who / Why` via `skills/investigation/SKILL.md` (lightweight 1-line check allowed for explicit `KNOWN_PATH_BUGFIX`). No code changes, skips unnecessary tests and reviews for zero-overhead completion.
    - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証 / Stage 2 Ambiguity Collapse): Minimal viable end-to-end implementation and Surface Contract locking (with parallel spike arbitration when needed).
    - **`Mode: TDD_Expand`** (機能実装・バグ修正 / Small Slice): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection, followed by Fresh-Context Review.
    - **`Mode: PreCommitCleanup`** (仕上げ・PR準備): Post-implementation **Unslop** (dead code / bloat removal), secret/leak inspection, and **`PR_READY`** packet preparation.
@@ -131,14 +131,21 @@ stateDiagram-v2
     INVESTIGATION --> ARCHITECTURE: 大規模境界事前調査 (LARGE_BOUNDARY_STUDY)
     INVESTIGATION --> REVIEW: 監査のみ (AUDIT_ONLY)
     ARCHITECTURE --> TRACER_BULLET: 設計スパイク検証 (SPIKE_PROTOTYPE)
+
+    %% Requirements Learning Feedback Edges
+    TRACER_BULLET --> INVESTIGATION: 要求曖昧・前提不足 (REQUIREMENTS_AMBIGUOUS)
+    TEST_FIRST --> INVESTIGATION: 仕様ギャップ発見 (SPEC_GAP_DISCOVERED)
+    REVIEW --> INVESTIGATION: 要求ドリフト発見 (REQUIREMENTS_DRIFT)
     
-    %% Drift Governance & Cleanups
+    %% Drift Governance, Cleanups & PR_READY
     ARCHITECTURE --> HUMAN_DECISION: 【STOP】 構造的変更 (STRUCTURAL_ADJUST)
     ARCHITECTURE --> DEAD_CODE_CLEANUP: 境界維持・ドキュメント更新 (NO_CHANGE_OR_MINOR)
     
     DEAD_CODE_CLEANUP --> PRE_COMMIT_LEAK_REVIEW: 不要コード刈り取り完了 (CLEANUP_DONE)
-    PRE_COMMIT_LEAK_REVIEW --> INVESTIGATION: 次のサイクルへ (CYCLE_COMPLETE)
-    PRE_COMMIT_LEAK_REVIEW --> [*]: コミット準備完了
+    PRE_COMMIT_LEAK_REVIEW --> PR_READY: PRパケット準備完了 (PR_PACKET_READY)
+    PR_READY --> INVESTIGATION: PRレビュー修正要求 (PR_REVIEW_CHANGES_REQUESTED)
+    PR_READY --> TRACER_BULLET: PRレビュー実装手直し (PR_REVIEW_REWORK)
+    PR_READY --> [*]: コーディング完了
     HUMAN_DECISION --> [*]: 人間判断待ち
 ```
 
@@ -154,75 +161,46 @@ Use the following 7 skills by default:
 - **6. Post-implementation code reduction and dead-code removal** → `skills/dead-code-cleanup/SKILL.md`
 - **7. Pre-commit leak / privacy / secret exposure review** → `skills/pre-commit-leak-review/SKILL.md`
 
-## Adaptive Workflow Policy
-
-Codex must navigate the state graph based on task maturity:
-
-- `INVESTIGATION`: Gather facts, separate hypotheses, declare unknowns, and perform Stage 1 Ambiguity Collapse before modifying.
-- `TRACER_BULLET`: Lock the **Surface Contract** (CLI/API boundary) and prove the minimal happy path locally (Stage 2 Ambiguity Collapse).
-- `TEST_FIRST`: Expand coverage via GWT scenarios (state coverage, assertions) and enforce invariants using Property-Based Testing (PBT).
-- `REVIEW`: Conduct **Fresh-Context Review** to evaluate cross-module impact, security, performance, and code quality without authoring bias.
-- `ARCHITECTURE`: Classify architectural changes into `NO_CHANGE`, `MINOR_UPDATE`, or `STRUCTURAL_ADJUST`.
-- `DEAD_CODE_CLEANUP`: Post-implementation **Unslop**, code reduction, and dead-code removal.
-- `PRE_COMMIT_LEAK_REVIEW`: Review staged git changes for secrets/personal disclosures and finalize the **`PR_READY`** packet for small slices.
-- `HUMAN_DECISION`: [STOP] when `STRUCTURAL_ADJUST` occurs or when public boundaries change.
-
 ### Tracer-before-Test-First Rule
 
-Codex must prefer `TRACER_BULLET` before `TEST_FIRST` when any of the following are true:
-
-- A new execution path is being introduced
-- A new adapter or external integration is being added
-- The observable contract is not yet fixed
-- The implementation approach is still uncertain
-- The blast radius is unclear
-
-Codex may start with `TEST_FIRST` or direct implementation when all of the following are true:
-
-- The existing execution path already works
-- The change is local and well understood
-- The contract is unchanged or already protected
-- The work is primarily a bug fix, narrow refactor, or pure test addition
-
-When the `Tracer-before-Test-First Rule` says `TRACER_BULLET`, Codex must not jump directly into broad test-first expansion.
-
-### Flexible Insertion Rules
-
-Codex may insert `INVESTIGATION`, `REVIEW`, or `ARCHITECTURE` between implementation steps when needed.
-
-- Re-enter `INVESTIGATION` when new uncertainty appears
-- Return to `TRACER_BULLET` when provocation reveals an unresolved contract concern
-- Insert `REVIEW` when implementation has accumulated enough risk or surface area
-- Insert `ARCHITECTURE` when architectural boundaries, public contracts, or technology choices may have changed
-- Move to `HUMAN_DECISION` when the unresolved concern is about product meaning, public boundary semantics, or responsibility boundaries rather than code mechanics
+Codex must prefer `TRACER_BULLET` before `TEST_FIRST` when a new execution path, external integration, unfixed Surface Contract, or unclear blast radius exists. Codex may start with `TEST_FIRST` only when the path works, the change is local, and the contract is already locked.
 
 ### Review and Drift Triggers
 
-Queue a `REVIEW` recommendation when any of the following are true:
+- Route to `REVIEW` (`Fresh-Context`) when changes span multiple modules, dead code/slop accumulates, or temporary implied ADR notes exist.
+- Route to `ARCHITECTURE` when dependency direction, cross-boundary responsibilities, or public CLI/API contracts change; halt to `HUMAN_DECISION` on `STRUCTURAL_ADJUST`.
 
-- The implementation has grown across multiple files or modules
-- A tracer bullet has been expanded beyond the happy path
-- Performance, security, or maintainability concerns are visible
-- The implementation works but now contains dead code, duplicate logic, or cleanup opportunities
-- Temporary implied ADR notes exist
-- The user asks for hardening, cleanup, or broader confidence
+### 次のステップの提示規約 (Next Action Contract)
 
-Queue an `ARCHITECTURE` recommendation when any of the following are true:
+タスクの節目やレビュー時には、常に次のアクションを以下の標準フォーマットで人間に提示します：
 
-- Dependency direction has changed
-- Responsibilities moved across boundaries
-- Public CLI or API contracts changed
-- New technology or infrastructure choices were introduced
-- New wiring crosses architectural boundaries
+- `1.` のみに `（推奨）` を付与する。
+- `1.` がコード変更を伴う場合、1コマンド・1観測点の `Verify:` 行を添える。
+- 独立して並列実行可能な後続作業には `（Async）` を先頭に付ける。
+- 状態トークン（`INVESTIGATION`, `TRACER_BULLET`, `TEST_FIRST`, `REVIEW`, `ARCHITECTURE`, `DEAD_CODE_CLEANUP`, `PRE_COMMIT_LEAK_REVIEW`, `PR_READY`, `HUMAN_DECISION`）を明記する。
 
-If the likely result is `STRUCTURAL_ADJUST`, stop autonomous evolution and move to `HUMAN_DECISION`.
+```markdown
+Current Read: [short status if needed]
 
-### Next Action Contract
+次のステップ:
+1. （推奨）[WORKFLOW_STATE]: [short action]
+   Verify: [one command + one observation point]
+2. [WORKFLOW_STATE]: （Async）[short action]
+3. [WORKFLOW_STATE]: [short action]
+```
 
-At major checkpoints, Codex must present a concise `次のステップ:` section containing:
-1. **推奨アクション**: メインパスの次のステップ（状態遷移グラフの次のノード）
-2. **代替アクション**: スコープ調整や別アプローチ
-3. **検証アクション**: `Verify:` で実行可能なコマンド例
+## Language Standards (Dual-First-Class: Go & Python)
+
+- **Go**:
+  - Structured logging with `log/slog` (no raw `fmt.Println` in production code).
+  - Concurrency checks with `go test -race`.
+  - In-process CLI contract testing via `app.Run(args, in, out)`.
+  - Property-Based Testing with `rapid` or `testing/quick`.
+- **Python**:
+  - Structured logging with `structlog` or standard `logging` JSON formatter.
+  - Concurrency checks with `pytest-asyncio` / unhandled task checks.
+  - In-process CLI contract testing via Click `CliRunner` or `argparse` handlers.
+  - Property-Based Testing with `hypothesis`.
 
 ## Record-Only Observability
 

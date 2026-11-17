@@ -45,8 +45,11 @@ install:
 		echo "Warning: $$DEST_ABS/.agent already exists. Use FORCE=1 to overwrite."; exit 1; \
 	fi; \
 	echo "Installing .agent to $$DEST_ABS..."; \
-	mkdir -p "$$DEST_ABS"; \
-	cp -R .agent "$$DEST_ABS/"; \
+	rm -rf "$$DEST_ABS/.agent"; \
+	mkdir -p "$$DEST_ABS/.agent/skills"; \
+	cp -f .agent/rules.md "$$DEST_ABS/.agent/"; \
+	cp -f .agent/README.md "$$DEST_ABS/.agent/"; \
+	cp -Rf .agent/skills/ "$$DEST_ABS/.agent/skills/"; \
 	echo "Installation complete. Target project is now ready for Antigravity (.agent)."
 
 install-codex:
@@ -140,6 +143,8 @@ install-antigravity:
 	cp -Rf .antigravity/workflows/ "$$DEST_ABS/.antigravity/workflows/"; \
 	cp -Rf .antigravity/skills/ "$$DEST_ABS/.antigravity/skills/"; \
 	cp -Rf tools/ "$$DEST_ABS/.antigravity/tools/"; \
+	find "$$DEST_ABS/.antigravity/tools" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true; \
+	find "$$DEST_ABS/.antigravity/tools" -type f -name "*.pyc" -delete 2>/dev/null || true; \
 	echo "Installation complete. Target project is now ready for Antigravity."
 
 install-home-antigravity:
@@ -150,9 +155,11 @@ install-home-antigravity:
 		cp -Rf "$(HOME)/.gemini/config" "$$BACKUP_DIR"; \
 	fi
 	@echo "1. Installing skills to $(HOME)/.gemini/config/skills/..."
+	@rm -rf "$(HOME)/.gemini/config/skills"
 	@mkdir -p "$(HOME)/.gemini/config/skills"
 	@cp -Rf .antigravity/skills/ "$(HOME)/.gemini/config/skills/"
 	@echo "2. Installing skills to $(HOME)/.gemini/antigravity-cli/skills/..."
+	@rm -rf "$(HOME)/.gemini/antigravity-cli/skills"
 	@mkdir -p "$(HOME)/.gemini/antigravity-cli/skills"
 	@cp -Rf .antigravity/skills/ "$(HOME)/.gemini/antigravity-cli/skills/"
 	@echo "3. Installing GEMINI.md and hooks.json to $(HOME)/.gemini/config/..."

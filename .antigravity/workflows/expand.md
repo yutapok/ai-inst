@@ -27,7 +27,7 @@ This workflow expands the "minimal working code (tracer bullet)" created in `/mi
    - *(Required skills: `.antigravity/skills/review/SKILL.md`, `.antigravity/skills/dead-code-cleanup/SKILL.md`)*
 
 3. **Output Expansion Results and Stop**
-   - Output the artifact using the `expand_result.md` format below (or compile the Interactive Walkthrough HTML `walkthrough.html`) and **STOP** working.
+   - Output the Markdown artifact using the `expand_result.md` format below (with Mermaid diagrams rendered natively in Gemini Canvas) and **STOP** working.
 
 ---
 
@@ -47,7 +47,7 @@ This workflow expands the "minimal working code (tracer bullet)" created in `/mi
 [Points fixed based on self-review, concurrency checks, or user feedback]
 
 # Visual Cross-Check Artifact
-[Path to generated interactive walkthrough HTML or Mermaid diagram mapping test scenarios]
+[Mermaid diagram embedded in Markdown Artifact mapping test scenarios]
 
 # Next Steps for /drift-check
 [Readiness state for architectural evaluation]

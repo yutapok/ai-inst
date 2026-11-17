@@ -7,7 +7,7 @@ Rather than forcing all 7 skills sequentially for every trivial change, the agen
    - **Drift Classification**: Every structural change must be strictly evaluated (`NO_CHANGE`, `MINOR_UPDATE`, `STRUCTURAL_ADJUST`).
 
 2. **4 Playbook Modes**:
-   - **`Mode: InvestigationOnly`** (調査・仕様確認 / Stage 1 Ambiguity Collapse): Fact gathering, hypothesis separation, and requirement clarification only. No code changes, skips unnecessary tests and reviews for zero-overhead completion.
+   - **`Mode: InvestigationOnly`** (調査・課題構造化 / Stage 1 Ambiguity Collapse): Problem framing (`Who / Why / Context / Outcome / Non-Goals` before `How`), fact gathering, hypothesis separation, and requirement clarification only. When a request starts with a technical `How` while beneficiary or outcome is unclear, stop and frame `Who / Why` via `skills/investigation/SKILL.md` (lightweight 1-line check allowed for explicit `KNOWN_PATH_BUGFIX`). No code changes, skips unnecessary tests and reviews for zero-overhead completion.
    - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証 / Stage 2 Ambiguity Collapse): Minimal viable end-to-end implementation and Surface Contract locking (with parallel spike arbitration when needed).
    - **`Mode: TDD_Expand`** (機能実装・バグ修正 / Small Slice): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection, followed by Fresh-Context Review.
    - **`Mode: PreCommitCleanup`** (仕上げ・PR準備): Post-implementation **Unslop** (dead code / bloat removal), secret/leak inspection, and **`PR_READY`** packet preparation.

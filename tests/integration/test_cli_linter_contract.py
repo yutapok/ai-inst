@@ -156,6 +156,132 @@ class CliLinterContractTests(ContractTestCase):
                 f"exit={proc_nested.returncode}, detected 3 [cluster node] breaking diffs (--zone removed, status removed, id string->number)",
             )
 
+    def test_non_dict_root_json_returns_exit_2(self) -> None:
+        self.report_scenario(
+            scenario_id="SCN-006d-NON-DICT-JSON",
+            command="python3 tools/cli_linter/lint_cli.py --baseline <non-dict> --current <valid>",
+            packages=["tools/cli_linter/lint_cli.py"],
+            given="Root JSON specification that is an array, string, number, or null instead of an object",
+            when="Running lint_cli.py with non-dict JSON input",
+            then="Exits cleanly with code 2 and error message on stderr without AttributeError",
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            valid = Path(tmpdir) / "valid.json"
+            valid.write_text('{"name": "mycli"}', encoding="utf-8")
+
+            for idx, payload in enumerate(["[]", '"hello"', "123", "null"]):
+                bad = Path(tmpdir) / f"bad_{idx}.json"
+                bad.write_text(payload, encoding="utf-8")
+                for base_arg, curr_arg in ((bad, valid), (valid, bad)):
+                    proc = subprocess.run(
+                        ["python3", "tools/cli_linter/lint_cli.py", "--baseline", str(base_arg), "--current", str(curr_arg)],
+                        cwd=REPO_ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(proc.returncode, 2, f"Expected exit 2 for {payload}: {proc.stderr}")
+                    self.assertNotIn("AttributeError", proc.stderr)
+                    self.assertIn("must be a JSON object", proc.stderr)
+
+            self.observe(
+                "SCN-006d/NON_DICT_JSON_EXIT_2",
+                "lint_cli.py with root list/str/int/null JSON",
+                "All cases exited cleanly with code 2 and no AttributeError",
+            )
+
+    def test_flag_type_enum_and_schema_array_required_type_drift(self) -> None:
+        self.report_scenario(
+            scenario_id="SCN-006e-EXTENDED-SCHEMA-DRIFT",
+            command="python3 tools/cli_linter/lint_cli.py --baseline <base> --current <curr>",
+            packages=["tools/cli_linter/lint_cli.py"],
+            given="Specs with flag type/enum changes and array items / required / type removals in output_schema",
+            when="Running lint_cli.py against modified spec",
+            then="Detects all breaking changes and exits with code 1",
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_file = Path(tmpdir) / "base.json"
+            curr_file = Path(tmpdir) / "curr.json"
+
+            base_spec = {
+                "name": "mycli",
+                "flags": {
+                    "--count": {"type": "integer", "required": False},
+                    "--format": {"type": "string", "enum": ["json", "yaml"], "required": False},
+                },
+                "subcommands": {
+                    "list": {
+                        "output_schema": {
+                            "type": "object",
+                            "required": ["items", "total"],
+                            "properties": {
+                                "total": {"type": "integer"},
+                                "items": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["id"],
+                                        "properties": {
+                                            "id": {"type": "string"},
+                                            "name": {"type": "string"},
+                                        },
+                                    },
+                                },
+                            },
+                        }
+                    }
+                },
+            }
+            curr_spec = {
+                "name": "mycli",
+                "flags": {
+                    "--count": {"type": "string", "required": False},
+                    "--format": {"type": "string", "enum": ["json"], "required": False},
+                },
+                "subcommands": {
+                    "list": {
+                        "output_schema": {
+                            "type": "object",
+                            "required": ["items"],
+                            "properties": {
+                                "total": {},
+                                "items": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "required": ["id"],
+                                        "properties": {
+                                            "id": {"type": "string"},
+                                        },
+                                    },
+                                },
+                            },
+                        }
+                    }
+                },
+            }
+            base_file.write_text(json.dumps(base_spec), encoding="utf-8")
+            curr_file.write_text(json.dumps(curr_spec), encoding="utf-8")
+
+            proc = subprocess.run(
+                ["python3", "tools/cli_linter/lint_cli.py", "--baseline", str(base_file), "--current", str(curr_file)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1, proc.stdout)
+            self.assertIn("Flag '--count' type changed from 'integer' to 'string'", proc.stdout)
+            self.assertIn("Flag '--format' enum values removed: ['yaml']", proc.stdout)
+            self.assertIn("[list] output_schema required field(s) removed: ['total']", proc.stdout)
+            self.assertIn("[list] output_schema property 'total' type removed (was 'integer')", proc.stdout)
+            self.assertIn("[list.items[]] output_schema property removed: 'name'", proc.stdout)
+            self.observe(
+                "SCN-006e/EXTENDED_SCHEMA_DRIFT",
+                "lint_cli.py --baseline base.json --current curr.json",
+                f"exit={proc.returncode}, detected flag type/enum, required removal, type removal, and array items property removal",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -37,6 +37,7 @@ description: Fresh-context isolated review and adversarial self-critique enforci
 - この変更で追加された行のうち、**削除しても契約テストが通る行**はないか？
 - 将来の拡張を先回りした汎用引数や設定項目が含まれていないか？
 - 中間ラッパーや不要なヘルパー関数をインライン化（直書き）できないか？
+- **Goal / Outcome 整合性（Goal Drift Check）**: 実装が最初に合意した **Who / Why（Outcome）** に過不足なく応えているか？手段（How）の自己目的化や `Non-Goals` からの逸脱はないか？
 
 ### ② 即時セキュリティ対策 (Immediate Security Hygiene)
 - 外部入力が未検証のままシェル実行・SQL・ファイルパス・デシリアライズへ到達していないか？
@@ -51,18 +52,28 @@ description: Fresh-context isolated review and adversarial self-critique enforci
 - 内部のプライベート実装に結合した脆いモックテストを書いていないか？
 - 外部契約と不変条件の検証に必要な最小限のテストスイートに絞られているか？
 
+### ⑤ Implied ADR の後処理 (Temporary Architecture Notes)
+- `.codex/reports/tmp/implied-adr/` に一時的な Implied ADR メモが残っている場合、実装の検証結果に基づき **破棄（削除）** するか、境界変更を伴う場合は `ARCHITECTURE` へ引き継いで **正式な ADR に昇格** させるかを明記せよ。
+
 ## 4. 出力フォーマット (Kill / Keep / Fix Checklist)
 
-冗長なレポート作成によるボトルネック化を禁止する。以下の極小フォーマットで出力し、直ちに修正、`DEAD_CODE_CLEANUP`（Unslop）、または `PRE_COMMIT_LEAK_REVIEW`（`PR_READY`）へ移行せよ。
+冗長なレポート作成によるボトルネック化を禁止する。以下の極小フォーマットで出力し、`canonical_graph.json` で定義された `REVIEW` の遷移先（`ARCHITECTURE` / `TRACER_BULLET` / `INVESTIGATION` / `DEAD_CODE_CLEANUP`）のいずれかへ移行せよ。
 
 ```markdown
 ### 👿 Fresh-Context / Adversarial Review
 - **Review Context**: [FRESH_SUBAGENT | CLEAN_SESSION | SELF_FALLBACK]
 - **Contract & Security Health**: [PASS (Locked) | BREACH (Specify)]
+- **Implied ADR Disposition**: [NONE | DISCARD (<path>) | FORMALIZE_IN_ARCHITECTURE (<path>)]
 - **Kill (削除・インライン化・Unslop候補 - 最低1点)**:
   1. `[file:line]`: [不要な抽象化/AI Slop/過剰テストの理由と削除提案]
   2. `[file:line]`: [冗長なコード/コメントの理由と削除提案]
 - **Fix (契約保護・セキュリティ・脆さ対策 - 0〜2点)**:
   - `[file:line]`: [エッジケース処理や境界防御の愚直な追加]
-- **Action**: [TRIGGER_CLEANUP | RETRY_TRACER | RETRY_TEST_FIRST | ESCALATE_ARCHITECTURE | PROCEED]
+- **Action**: [QUALITY_CLEARED | DEFECT_FOUND | REQUIREMENTS_DRIFT | CLEANUP_TRIGGERED]
 ```
+
+> 遷移対応 (`canonical_graph.json`):
+> - `QUALITY_CLEARED` → `ARCHITECTURE`（品質クリア・設計ドリフト検証へ）
+> - `DEFECT_FOUND` → `TRACER_BULLET`（欠陥・契約違反の修正へ差し戻し）
+> - `REQUIREMENTS_DRIFT` → `INVESTIGATION`（要求の誤解・前提ギャップを調査へ還流）
+> - `CLEANUP_TRIGGERED` → `DEAD_CODE_CLEANUP`（不要コード・Implied ADR 等の刈り取りへ）

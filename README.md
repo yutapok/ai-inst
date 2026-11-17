@@ -20,12 +20,12 @@ We provide tailored instructions and skill definitions for the leading agent pla
 2. **Safe Velocity & Surface Contract（安全と速度の両立・表面契約の先行固定）**:
    - 速さのために安全を削るのではなく、**Surface Contract**（CLI/API/境界の入出力・終了コード・エラー分類）を先に固定し、小粒スライスと決定論的テストで手戻りをなくすことで結果として速く安全に届けます。
 3. **Two-Stage Ambiguity Collapse（2段階の曖昧さ解消）**:
-   - 仕様の曖昧さは着手前（Stage 1: `INVESTIGATION` でゴール・非目標・境界・受入条件を確定）に潰し、技術的未知は最小スパイク（Stage 2: `TRACER_BULLET` の局所E2E開通）で解消します。推測で巨大な設計を書きません。
+   - Stage 1（`INVESTIGATION`）では解決策（`How`）より先に **Who（対象者・利用文脈）と Why（Pain / JTBD / Desired Outcome / Non-Goals）** を HCD / Double Diamond の観点で構造化してからゴール・境界・受入条件を確定し、Stage 2（`TRACER_BULLET`）では技術的未知を最小スパイクの局所E2E開通で解消します。推測で巨大な設計を書きません。
 4. **Core Invariants（絶対コアの純化）**:
    - どんなタスク・モデルでも破ってはならない不変条件を **「Surface / CLI契約（Contract Lock）」** と **「Drift判定（Drift Classification）」** の2点に純化し、常時作動のコアガードレールとします。
 5. **Playbook-Driven Modes（直列ステップから作戦モードへ）**:
    - 7つのスキルを硬直した直列 DAG で強制するのではなく、プロンプトやタスクの性質に応じて **4つの作戦モード（Playbook）** を自律選択し、コーディングタスクの終端ゴールを **`PR_READY`** へ導きます：
-     - `Mode: InvestigationOnly`（調査・仕様確認 / Stage 1: コード変更なし・事実確定のみで即座に完了）
+     - `Mode: InvestigationOnly`（課題構造化・調査 / Stage 1: Who/Why フレーミング・コード変更なし・事実確定のみで即座に完了）
      - `Mode: TracerSpike`（新アーキテクチャ・技術検証 / Stage 2: 最小E2E開通・Surface Contract固定・必要ならコンペ）
      - `Mode: TDD_Expand`（機能実装・バグ修正 / Small Slice: テスト先行・状態カバレッジ/PBT不変条件保護）
      - `Mode: PreCommitCleanup`（仕上げ・PR準備: **Unslop** / 不要コード刈り取り & 漏洩検査 & **Fresh-Context Review** → **`PR_READY`**）
@@ -111,27 +111,28 @@ flowchart TD
 
 ```mermaid
 stateDiagram-v2
-    [*] --> investigation: 1. 課題・コードベース調査 (事実と仮説)
-    investigation --> tracer_bullet: 事実確定
-    tracer_bullet --> test_first: 2. 最小E2E開通 & 契約固定
-    test_first --> review: 3. PBT/不変条件保護 & テスト拡張
-    
-    review --> architecture: 4. 品質・設計クリア
-    review --> tracer_bullet: 欠陥発見・差し戻し (Back Edge)
-    
-    state architecture {
-        [*] --> Drift判定
-        Drift判定 --> NO_CHANGE
-        Drift判定 --> MINOR_UPDATE
-        Drift判定 --> STRUCTURAL_ADJUST
-    }
-    
-    STRUCTURAL_ADJUST --> [*]: 【STOP】 人間へのADR提案 / dagent Proposal (Pending)
-    NO_CHANGE --> dead_code_cleanup: 5. 境界維持確認
-    MINOR_UPDATE --> dead_code_cleanup: ドキュメント修正
-    
-    dead_code_cleanup --> pre_commit_leak_review: 6. 不要コード刈り取り
-    pre_commit_leak_review --> [*]: 7. 漏洩検査完了・コミット準備
+    [*] --> INVESTIGATION: 1. 課題・コードベース調査 (事実と仮説)
+    INVESTIGATION --> TRACER_BULLET: 事実確定 (FACTS_ESTABLISHED)
+    TRACER_BULLET --> TEST_FIRST: 2. 最小E2E開通 & 契約固定 (CONTRACT_LOCKED)
+    TEST_FIRST --> REVIEW: 3. PBT/不変条件保護 & テスト拡張 (TESTS_EXPANDED)
+    REVIEW --> ARCHITECTURE: 4. 品質・設計クリア (QUALITY_CLEARED)
+
+    %% Back Edges & Requirements Learning Feedback
+    REVIEW --> TRACER_BULLET: 欠陥発見・差し戻し (DEFECT_FOUND)
+    REVIEW --> DEAD_CODE_CLEANUP: YAGNI刈り取り (CLEANUP_TRIGGERED)
+    TRACER_BULLET --> INVESTIGATION: 要求曖昧・前提不足 (REQUIREMENTS_AMBIGUOUS)
+    TEST_FIRST --> INVESTIGATION: 仕様ギャップ発見 (SPEC_GAP_DISCOVERED)
+    REVIEW --> INVESTIGATION: 要求ドリフト発見 (REQUIREMENTS_DRIFT)
+
+    %% Drift Governance, Cleanups & PR_READY
+    ARCHITECTURE --> HUMAN_DECISION: 【STOP】 人間へのADR提案 (STRUCTURAL_ADJUST)
+    ARCHITECTURE --> DEAD_CODE_CLEANUP: 5. 境界維持・ドキュメント更新 (NO_CHANGE_OR_MINOR)
+    DEAD_CODE_CLEANUP --> PRE_COMMIT_LEAK_REVIEW: 6. 不要コード刈り取り完了 (CLEANUP_DONE)
+    PRE_COMMIT_LEAK_REVIEW --> PR_READY: 7. PRパケット準備完了 (PR_PACKET_READY)
+    PR_READY --> INVESTIGATION: PRレビュー修正要求 (PR_REVIEW_CHANGES_REQUESTED)
+    PR_READY --> TRACER_BULLET: PRレビュー実装手直し (PR_REVIEW_REWORK)
+    PR_READY --> [*]: コーディング完了
+    HUMAN_DECISION --> [*]: 人間判断待ち
 ```
 
 ### Key Graph Properties

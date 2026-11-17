@@ -1,10 +1,16 @@
 # Agentic Architecture Pattern: Portable Development Loop for Antigravity
 
+> **Scope**: Workspace-level portable rules for Antigravity (`ANTIGRAVITY.md`). For Gemini-specific Artifacts, Canvas diagrams, and subagent execution profiles, see `GEMINI.md`.
+
 {{include: sections/core_principles.md}}
 
 {{include: sections/core_architecture_playbook.md}}
 
 {{include: sections/philosophical_foundations.md}}
+
+{{include: sections/core7_state_machine.md}}
+
+{{include: sections/next_action_contract.md}}
 
 ## Role-Specific Guidance: Gemini / Antigravity
 

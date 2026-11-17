@@ -57,6 +57,8 @@ class AntigravityInstallContractTests(ContractTestCase):
             self.assertTrue((antigravity_root / "skills" / "pre-commit-leak-review" / "SKILL.md").exists())
             self.assertFalse((antigravity_root / "skills" / "planner").exists())
             self.assertFalse((antigravity_root / "skills" / "cli-contract").exists())
+            pycache_dirs = list((antigravity_root / "tools").rglob("__pycache__"))
+            self.assertEqual(pycache_dirs, [], f"Unexpected __pycache__ copied: {pycache_dirs}")
 
             self.assert_contains(antigravity_root / "ANTIGRAVITY.md", "Portable Development Loop for Antigravity")
             self.assert_contains(antigravity_root / "GEMINI.md", "Core 7 Skills & State Machine")
@@ -93,6 +95,14 @@ class AntigravityInstallContractTests(ContractTestCase):
             env = os.environ.copy()
             env["HOME"] = tmp_home
 
+            # Pre-seed stale legacy skills to verify clean deployment removes them
+            for stale_dir in (
+                Path(tmp_home) / ".gemini" / "config" / "skills" / "planner",
+                Path(tmp_home) / ".gemini" / "antigravity-cli" / "skills" / "planner",
+            ):
+                stale_dir.mkdir(parents=True, exist_ok=True)
+                (stale_dir / "SKILL.md").write_text("legacy", encoding="utf-8")
+
             proc = self.run_cmd("make", "install-home-antigravity", env=env)
             self.assertIn(
                 "Home installation complete. Antigravity is now globally configured with skills, rules, and hooks.",
@@ -116,6 +126,57 @@ class AntigravityInstallContractTests(ContractTestCase):
                 "HOME=<tmp> make install-home-antigravity",
                 f"exit={proc.returncode}, ~/.gemini/config + ~/.gemini/antigravity-cli/skills populated",
             )
+
+    def test_install_agent_excludes_reports_and_hooks_safety_gate(self) -> None:
+        self.report_scenario(
+            scenario_id="SCN-009-INSTALL-HYGIENE-AND-HOOKS",
+            command="make install DEST=<dest> && python3 <hooks.json safety-gate>",
+            packages=[
+                ".agent/rules.md",
+                ".antigravity/hooks.json",
+                "Makefile",
+            ],
+            given="Makefile install target and .antigravity/hooks.json safety policy",
+            when="Installing .agent and invoking safety-gate hook with safe vs destructive commands",
+            then="Local .agent/reports is never copied and destructive commands return decision=deny",
+        )
+        import json
+        import subprocess
+        from contract_test_utils import REPO_ROOT
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dest = Path(tmpdir) / "dest"
+            dest.mkdir()
+            self.run_cmd("make", "install", f"DEST={dest}")
+            self.assertTrue((dest / ".agent" / "rules.md").exists())
+            self.assertTrue((dest / ".agent" / "README.md").exists())
+            self.assertFalse((dest / ".agent" / "reports").exists())
+
+        hooks = json.loads((REPO_ROOT / ".antigravity" / "hooks.json").read_text(encoding="utf-8"))
+        hook_cmd = hooks["safety-gate"]["PreToolUse"][0]["hooks"][0]["command"]
+
+        for cmd_str, expected_decision in (
+            ("make test", "allow"),
+            ("git reset --hard HEAD", "deny"),
+            ("git clean -fd", "deny"),
+        ):
+            payload = json.dumps({"toolCall": {"args": {"CommandLine": cmd_str}}})
+            proc = subprocess.run(
+                hook_cmd,
+                shell=True,
+                input=payload,
+                text=True,
+                capture_output=True,
+                check=True,
+            )
+            decision = json.loads(proc.stdout)["decision"]
+            self.assertEqual(decision, expected_decision, f"Unexpected decision for {cmd_str}")
+
+        self.observe(
+            "SCN-009/INSTALL_HYGIENE_AND_HOOKS",
+            "make install + safety-gate hook",
+            "reports excluded, destructive commands denied, safe commands allowed",
+        )
 
 
 if __name__ == "__main__":

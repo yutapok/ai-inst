@@ -37,7 +37,17 @@ Treat the tracer bullet as complete when all of the following are true:
 - The key observable behavior (Surface Contract) is verified locally
 - Immediate security guardrails (no hardcoded secrets, safe sink handling, fail-closed boundary) hold
 - The implementation proves viability without requiring full generalization
-- If the task changes a public contract, the required `Contract Review:` block has been shown and no review line remains unresolved
+- If the task changes a public contract, the required `Contract Review:` block (defined below) has been shown and no review line remains unresolved (`Unresolved: none`)
+
+### Contract Review Format (Required on Public Contract Changes)
+
+```text
+Contract Review:
+- Surface: <CLI command / flags / exit codes / API schema changed>
+- Drift Check: <NO_CHANGE | MINOR_UPDATE | STRUCTURAL_ADJUST>
+- Contract Test: <in-process test command & observed exit code>
+- Unresolved: <none | brief description of open contract concern>
+```
 
 The tracer bullet is not responsible for:
 

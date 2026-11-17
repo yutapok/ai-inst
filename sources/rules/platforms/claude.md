@@ -8,14 +8,7 @@
 
 {{include: sections/core7_state_machine.md}}
 
-### 次のステップの提示規約
-タスクの節目やレビュー時には、常に次のアクションを以下のフォーマットで人間に提案します：
-
-```text
-次のステップ:
-1. [推奨アクション]
-2. [代替アクション]
-```
+{{include: sections/next_action_contract.md}}
 
 ## Role-Specific Guidance: Claude Code
 

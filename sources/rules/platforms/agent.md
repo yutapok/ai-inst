@@ -33,4 +33,6 @@ To prevent prompt saturation and maintain high reasoning capability, the agent m
 
 {{include: sections/loop_governance.md}}
 
+{{include: sections/next_action_contract.md}}
+
 {{include: sections/dagent_integration.md}}

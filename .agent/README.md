@@ -34,7 +34,7 @@ The commands in this repository are explicitly designed around **Human Inspectio
 
 #### 3. `/drift-check` (Phase 3: Architectural Governance)
 **Purpose**: Ensure the new code has not violated the architectural guardrails.
-- Verifies 5 key constraints: dependency direction, cyclic dependencies, boundaries, contracts, and technology choices.
+- Verifies 6 key constraints: dependency direction, cyclic dependencies, boundary responsibility, surface contract, security boundary, and technology choices.
 - Classifies the drift as `NO_CHANGE`, `MINOR_UPDATE`, or `STRUCTURAL_ADJUST`.
 - If a structural adjust is needed, it drafts an Architecture Decision Record (ADR).
 - **[STOP]** Waits for human inspection and approval of the drift classification or evolution proposal.
@@ -46,13 +46,16 @@ When you distribute these workflows or summarize the next move for downstream us
 - Use a numbered `次のステップ:` section.
 - Mark only `1.` as recommended with `（推奨）`.
 - If a follow-up can be handled independently in parallel, prefix that action with `（Async）`.
-- Keep the workflow state token explicit so the reader can tell whether the next move is `INVESTIGATION`, `TRACER_BULLET`, `TEST_FIRST`, `REVIEW`, `ARCHITECTURE`, `DEAD_CODE_CLEANUP`, `PRE_COMMIT_LEAK_REVIEW`, or `HUMAN_DECISION`.
+- Keep the workflow state token explicit so the reader can tell whether the next move is `INVESTIGATION`, `TRACER_BULLET`, `TEST_FIRST`, `REVIEW`, `ARCHITECTURE`, `DEAD_CODE_CLEANUP`, `PRE_COMMIT_LEAK_REVIEW`, `PR_READY`, or `HUMAN_DECISION`.
 
 Canonical example:
 
 ```markdown
+Current Read: [short status if needed]
+
 次のステップ:
 1. （推奨）TRACER_BULLET: build the smallest runnable path
+   Verify: make test (exit 0, contract scenarios pass)
 2. REVIEW: （Async）inspect maintainability and risk
 3. ARCHITECTURE: confirm the architecture still fits current guardrails
 ```

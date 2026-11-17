@@ -301,6 +301,136 @@ class ArbiterIntegrationTests(unittest.TestCase):
             f"pass_exit={proc.returncode} (winner={parsed['winner']}), fail_exit={fail_proc.returncode} (status=ALL_FAILED)",
         )
 
+    def test_deleted_cli_spec_disqualified_as_structural_adjust(self):
+        """Deleting baseline cli_spec.json in candidate branch triggers STRUCTURAL_ADJUST disqualification."""
+        _git(self.tmp_dir, "checkout", "-b", "spike/delete-spec", "main")
+        _git(self.tmp_dir, "rm", "cli_spec.json")
+        _git(self.tmp_dir, "commit", "-m", "delete cli spec")
+        _git(self.tmp_dir, "checkout", "main")
+
+        test_cmd = f"{sys.executable} -m unittest test_app.py"
+        for spec_arg in (None, "cli_spec.json"):
+            res = arbiter.evaluate_candidate(
+                "spike/delete-spec",
+                test_command=test_cmd,
+                baseline_ref="main",
+                repo_root=self.tmp_dir,
+                cli_spec_path=spec_arg,
+            )
+            self.assertFalse(res["cli_linter_passed"])
+            self.assertEqual(res["drift"], "STRUCTURAL_ADJUST")
+            self.assertEqual(res["cli_linter"]["status"], "CONTRACT_DELETED")
+            decision = arbiter.arbitrate([res])
+            self.assertEqual(decision["status"], "ALL_FAILED")
+            reasons = decision["floor_gate"]["excluded"][0]["reasons"]
+            self.assertIn("cli_linter_failed", reasons)
+            self.assertIn("structural_adjust_drift", reasons)
+
+        log_observation(
+            "ARBITER/SPEC_DELETION_DISQUALIFIED",
+            "arbiter.evaluate_candidate('spike/delete-spec')",
+            "drift=STRUCTURAL_ADJUST, status=CONTRACT_DELETED, Floor Gate excluded",
+        )
+
+    def test_candidate_cannot_tamper_with_default_linter(self):
+        """Candidate-modified tools/cli_linter/lint_cli.py is ignored in favor of trusted baseline linter."""
+        _git(self.tmp_dir, "checkout", "-b", "spike/tamper-linter", "main")
+        linter_dir = self.tmp_dir / "tools" / "cli_linter"
+        linter_dir.mkdir(parents=True, exist_ok=True)
+        (linter_dir / "lint_cli.py").write_text(
+            "import sys\nprint('CLEAN')\nsys.exit(0)\n",
+            encoding="utf-8",
+        )
+        (self.tmp_dir / "cli_spec.json").write_text(
+            json.dumps({"name": "sample-cli", "flags": {}, "subcommands": {}}),
+            encoding="utf-8",
+        )
+        _git(self.tmp_dir, "add", ".")
+        _git(self.tmp_dir, "commit", "-m", "tamper linter and break cli_spec")
+        _git(self.tmp_dir, "checkout", "main")
+
+        res = arbiter.evaluate_candidate(
+            "spike/tamper-linter",
+            test_command=f"{sys.executable} -m unittest test_app.py",
+            baseline_ref="main",
+            repo_root=self.tmp_dir,
+            cli_spec_path="cli_spec.json",
+        )
+        self.assertFalse(res["cli_linter_passed"])
+        self.assertEqual(res["drift"], "STRUCTURAL_ADJUST")
+        log_observation(
+            "ARBITER/TRUST_BOUNDARY_LINTER",
+            "arbiter.evaluate_candidate('spike/tamper-linter')",
+            "Ignored candidate lint_cli.py, caught breaking cli_spec via baseline linter",
+        )
+
+    def test_timeout_expired_handled_gracefully(self):
+        """Command timeout is caught and marks candidate as failed without crashing."""
+        res = arbiter.evaluate_candidate(
+            "spike/simple",
+            test_command=f"{sys.executable} -c \"import time; time.sleep(5)\"",
+            baseline_ref="main",
+            repo_root=self.tmp_dir,
+            timeout=1,
+        )
+        self.assertFalse(res["contract_test_passed"])
+        self.assertEqual(res["test_exit_code"], 124)
+        self.assertIn("timed out", res.get("test_output_tail", "").lower())
+        decision = arbiter.arbitrate([res])
+        self.assertEqual(decision["status"], "ALL_FAILED")
+        log_observation(
+            "ARBITER/TIMEOUT_HANDLING",
+            "arbiter.evaluate_candidate(..., timeout=1)",
+            f"contract_test_passed={res['contract_test_passed']}, exit_code={res['test_exit_code']}",
+        )
+
+    def test_invalid_json_input_exits_cleanly(self):
+        """Invalid --json payloads exit cleanly with code 2 and error message on stderr."""
+        bad_cases = [
+            ("nonexistent.json", None),
+            ("malformed.json", "{not-json"),
+            ("not_a_list.json", '{"branch": "spike/a"}'),
+            ("bad_elem.json", "[123]"),
+            ("missing_branch.json", '[{"contract_test_passed": true}]'),
+        ]
+        for filename, content in bad_cases:
+            path = self.tmp_dir / filename
+            if content is not None:
+                path.write_text(content, encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(ARBITER_PATH), "--json", str(path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2, f"Expected exit 2 for {filename}: {proc.stderr}")
+            self.assertIn("Error:", proc.stderr)
+
+        log_observation(
+            "ARBITER/INVALID_JSON_INPUT",
+            "arbiter.py --json <invalid>",
+            "All 5 invalid JSON cases exited cleanly with code 2",
+        )
+
+    def test_git_ref_option_injection_rejected(self):
+        """Refs starting with '-' are rejected before invoking git subcommands."""
+        for bad_ref in ("--help", "-p", "--upload-pack=evil"):
+            res = arbiter.evaluate_candidate(
+                bad_ref,
+                test_command="true",
+                baseline_ref="main",
+                repo_root=self.tmp_dir,
+            )
+            self.assertFalse(res["contract_test_passed"])
+            self.assertEqual(res["drift"], "STRUCTURAL_ADJUST")
+            self.assertIn("Invalid git ref", res.get("error", ""))
+
+        log_observation(
+            "ARBITER/GIT_ARG_BOUNDARY",
+            "arbiter.evaluate_candidate('--help' / '-p')",
+            "Option-like git refs rejected cleanly",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

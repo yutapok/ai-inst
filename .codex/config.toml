@@ -20,3 +20,7 @@ config_file = "agents/tracer.toml"
 [agents.tester]
 description = "Expands test coverage following the Test-First Expansion and writes CLI contracts."
 config_file = "agents/tester.toml"
+
+[agents.reviewer]
+description = "Performs Fresh-Context adversarial review without author reasoning."
+config_file = "agents/reviewer.toml"

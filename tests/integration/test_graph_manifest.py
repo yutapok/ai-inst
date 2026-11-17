@@ -35,6 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST_PATH = REPO_ROOT / "graph" / "canonical_graph.json"
 CODEX_AGENTS_PATH = REPO_ROOT / ".codex" / "AGENTS.md"
 GEMINI_PATH = REPO_ROOT / ".antigravity" / "GEMINI.md"
+README_PATH = REPO_ROOT / "README.md"
 
 EXPECTED_NODES = {
     "INVESTIGATION",
@@ -151,6 +152,15 @@ class CanonicalGraphManifestTests(unittest.TestCase):
         for triple in expected_v3_edges:
             self.assertIn(triple, edge_triples, f"Missing v3 edge: {triple}")
 
+        # Ensure legacy bypass edge CYCLE_COMPLETE is removed
+        self.assertNotIn(
+            ("PRE_COMMIT_LEAK_REVIEW", "INVESTIGATION", "CYCLE_COMPLETE"),
+            edge_triples,
+            "Legacy bypass edge CYCLE_COMPLETE must be removed in v3",
+        )
+        pre_commit_targets = {e["to"] for e in edges if e["from"] == "PRE_COMMIT_LEAK_REVIEW"}
+        self.assertEqual(pre_commit_targets, {"PR_READY"})
+
         log_observation(
             "GRAPH/EDGES_AND_V3_TRANSITIONS",
             "validate canonical_graph.json edges, HALT & v3 feedback/PR edges",
@@ -227,10 +237,10 @@ class CanonicalGraphManifestTests(unittest.TestCase):
         return extracted_edges
 
     def test_mermaid_consistency_with_documentation(self):
-        """Verify AGENTS.md and GEMINI.md state diagrams reflect manifest transitions."""
+        """Verify AGENTS.md, GEMINI.md, and README.md state diagrams reflect manifest transitions."""
         manifest_edges = {(e["from"], e["to"]) for e in self.manifest["edges"]}
 
-        for doc_path in (CODEX_AGENTS_PATH, GEMINI_PATH):
+        for doc_path in (CODEX_AGENTS_PATH, GEMINI_PATH, README_PATH):
             mermaid_edges = self._extract_mermaid_edges(doc_path)
             # Ensure all Mermaid edges correspond to valid manifest transitions
             for src, dst in mermaid_edges:
@@ -239,7 +249,7 @@ class CanonicalGraphManifestTests(unittest.TestCase):
                     manifest_edges,
                     f"{doc_path.name} has transition {src} --> {dst} not in canonical_graph.json",
                 )
-            # Ensure Core 7 forward chain is fully covered in Mermaid
+            # Ensure Core 7 forward chain + v3 PR_READY & requirements learning edges are covered
             core_chain = [
                 ("INVESTIGATION", "TRACER_BULLET"),
                 ("TRACER_BULLET", "TEST_FIRST"),
@@ -248,18 +258,24 @@ class CanonicalGraphManifestTests(unittest.TestCase):
                 ("ARCHITECTURE", "HUMAN_DECISION"),
                 ("ARCHITECTURE", "DEAD_CODE_CLEANUP"),
                 ("DEAD_CODE_CLEANUP", "PRE_COMMIT_LEAK_REVIEW"),
+                ("PRE_COMMIT_LEAK_REVIEW", "PR_READY"),
+                ("TRACER_BULLET", "INVESTIGATION"),
+                ("TEST_FIRST", "INVESTIGATION"),
+                ("REVIEW", "INVESTIGATION"),
+                ("PR_READY", "INVESTIGATION"),
+                ("PR_READY", "TRACER_BULLET"),
             ]
             for src, dst in core_chain:
                 self.assertIn(
                     (src, dst),
                     mermaid_edges,
-                    f"{doc_path.name} missing essential Core transition {src} --> {dst}",
+                    f"{doc_path.name} missing essential v3 transition {src} --> {dst}",
                 )
 
         log_observation(
             "GRAPH/MERMAID_SYNC",
-            "compare stateDiagram-v2 edges in AGENTS.md & GEMINI.md vs canonical_graph.json",
-            "2/2 docs verified consistent with manifest edges & core chain",
+            "compare stateDiagram-v2 edges in AGENTS.md, GEMINI.md & README.md vs canonical_graph.json",
+            "3/3 docs verified consistent with manifest edges & v3 core chain",
         )
 
 

@@ -9,12 +9,23 @@ Before modifying any code, you must strictly follow these steps to collapse ambi
 
 ## 1. Two-Stage Ambiguity Collapse
 
-Do not guess when requirements or technical boundaries are unclear. Collapse ambiguity in two explicit stages:
+Do not jump straight to implementation (`How`) when problem framing, requirements, or technical boundaries are unclear. Collapse ambiguity in two explicit stages:
 
-1. **Stage 1 — Intent & Requirement Collapse (Upstream)**:
-   - Identify ambiguous requirements, conflicting constraints, and implicit assumptions before designing or coding.
-   - Collapse unknowns into explicit options, confirmed decisions, or documented assumptions.
-   - If user intent or public surface expectations remain ambiguous, ask the user or trigger a Requirement Learning clarification instead of inventing behavior.
+1. **Stage 1 — Problem Framing & Intent Collapse (Upstream: Who / Why → What)**:
+   - **Prevent "How先行" (Double Diamond: Discover → Define before Develop)**: Even if a prompt specifies a concrete solution (`How`, e.g., "add flag X", "refactor Y", "build API Z"), pause before designing or coding to frame **who** this is for and **why** it matters.
+   - **UX / HCD Problem Framing (4 Core Questions)**:
+     1. **Who & Context of Use (ISO 9241-210)**: 誰が（Target Actor / Stakeholder）、どのような利用状況・制約下で使うのか？
+     2. **Job & Pain (JTBD / As-Is)**: 片付けたい用事（Job）は何か？現状（As-Is）のどこに摩擦・手戻り・認知負荷（Push）があるのか？
+     3. **PoV & Desired Outcome (Why / To-Be)**: Output（何を作るか）ではなく **Outcome（誰の何がどう変われば成功か / Do Nothing との比較）** は何か？
+     4. **HMW Reframing & Non-Goals**: 指定された `How` を一度 **HMW（How Might We: どうすれば [Who] が [Pain] なしに [Outcome] できるか？）** に変換し、より単純な代替手段（既存機能の活用や実装しない選択肢を含む）と **Non-Goals（今回やらないこと）** を明確にする。
+   - **Compact Framing Format**:
+     - **PoV**: `[Who]` は `[Context / As-Is の痛み]` のため、`[Outcome / 状態変化]` を必要としている。
+     - **JTBD**: `When [状況], I want to [動機/Job], so I can [期待する成果].`
+     - **HMW**: `どうすれば [Who] が [障害] なしに [Outcome] できるか？`
+     - **Non-Goals**: `[今回対象外とすること]`
+   - **Clarification & Safe Velocity Bypass**:
+     - 新規機能、公開 CLI/API 変更、または手段（`How`）先行で `Who / Why` が曖昧な場合は、推測で実装せず選択肢を提示してユーザーに確認する（Requirement Learning）。
+     - 明確な再現バグ修正（`KNOWN_PATH_BUGFIX`）・タイポ修正・既存契約の復旧では、長文ヒアリングで止めず「既存仕様の誰のどの体験を守るか」を1行確認して Stage 2 へ進んでよい。
 2. **Stage 2 — Technical & Blast-Radius Collapse (Downstream)**:
    - Inspect code, logs, and contracts to replace technical guesses with verified facts.
    - Scope the work into a small, reviewable slice (Safe Velocity) before starting `TRACER_BULLET` or `TEST_FIRST`.

@@ -30,6 +30,15 @@ AUTO_CLI_SPEC_CANDIDATES = (
 )
 
 
+def _to_text(data: Any) -> str:
+    """Safely converts subprocess output (str, bytes, or None) to str."""
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return str(data)
+
+
 def _run_cmd(
     cmd: Any,
     cwd: Path,
@@ -37,15 +46,36 @@ def _run_cmd(
     timeout: int = 120,
 ) -> subprocess.CompletedProcess:
     """Runs a subprocess command with captured output and timeout."""
-    return subprocess.run(
-        cmd,
-        cwd=cwd,
-        shell=shell,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=timeout,
-    )
+    try:
+        return subprocess.run(
+            cmd,
+            cwd=cwd,
+            shell=shell,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stdout = _to_text(exc.stdout)
+        stderr = _to_text(exc.stderr)
+        timeout_msg = f"Command timed out after {timeout}s"
+        combined_err = f"{stderr}\n{timeout_msg}".strip() if stderr else timeout_msg
+        return subprocess.CompletedProcess(
+            args=cmd,
+            returncode=124,
+            stdout=stdout,
+            stderr=combined_err,
+        )
+
+
+def _is_safe_git_ref(ref: str) -> bool:
+    """Validates git ref/branch name to prevent option injection."""
+    if not ref or ref.startswith("-"):
+        return False
+    if any(ch.isspace() or ord(ch) < 32 for ch in ref):
+        return False
+    return True
 
 
 def _tail(text: str, max_lines: int = 15) -> str:
@@ -61,7 +91,7 @@ def _collect_diff_stats(
 ) -> Dict[str, Any]:
     """Collects exact file and line diff statistics against baseline_ref."""
     numstat = _run_cmd(
-        ["git", "diff", "--numstat", f"{baseline_ref}...{branch_name}"],
+        ["git", "diff", "--numstat", f"{baseline_ref}...{branch_name}", "--"],
         cwd=repo_root,
     )
     insertions = 0
@@ -86,6 +116,7 @@ def _collect_diff_stats(
             "--diff-filter=A",
             "--name-only",
             f"{baseline_ref}...{branch_name}",
+            "--",
         ],
         cwd=repo_root,
     )
@@ -167,6 +198,28 @@ def _compute_kiss_metrics(
     }
 
 
+def _resolve_trusted_linter(repo_root: Path) -> Path:
+    """Resolves the CLI linter from the trusted baseline repo, never the candidate worktree."""
+    repo_linter = repo_root / "tools" / "cli_linter" / "lint_cli.py"
+    if repo_linter.is_file():
+        return repo_linter
+    return DEFAULT_CLI_LINTER
+
+
+def _discover_cli_spec(
+    repo_root: Path, worktree_dir: Path, baseline_ref: str
+) -> Optional[str]:
+    """Discovers CLI spec path from baseline first, then candidate worktree."""
+    for candidate_spec in AUTO_CLI_SPEC_CANDIDATES:
+        chk = _run_cmd(
+            ["git", "cat-file", "-e", f"{baseline_ref}:{candidate_spec}"],
+            cwd=repo_root,
+        )
+        if chk.returncode == 0 or (worktree_dir / candidate_spec).is_file():
+            return candidate_spec
+    return None
+
+
 def _run_cli_linter(
     repo_root: Path,
     worktree_dir: Path,
@@ -175,15 +228,14 @@ def _run_cli_linter(
     cli_spec_path: Optional[str] = None,
     baseline_cli_spec: Optional[Path] = None,
     current_cli_spec: Optional[Path] = None,
+    timeout: int = 120,
 ) -> Dict[str, Any]:
     """Runs CLI linter against the candidate worktree."""
     if lint_command:
-        proc = _run_cmd(lint_command, cwd=worktree_dir, shell=True)
+        proc = _run_cmd(lint_command, cwd=worktree_dir, shell=True, timeout=timeout)
         return _parse_linter_result(proc, command=lint_command)
 
-    linter_script = worktree_dir / "tools" / "cli_linter" / "lint_cli.py"
-    if not linter_script.is_file():
-        linter_script = DEFAULT_CLI_LINTER
+    linter_script = _resolve_trusted_linter(repo_root)
     if not linter_script.is_file():
         return {
             "executed": False,
@@ -200,6 +252,15 @@ def _run_cli_linter(
             if current_cli_spec.is_absolute()
             else worktree_dir / current_cli_spec
         )
+        if baseline_cli_spec.is_file() and not curr_path.is_file():
+            return {
+                "executed": True,
+                "passed": False,
+                "status": "CONTRACT_DELETED",
+                "drift": "STRUCTURAL_ADJUST",
+                "exit_code": 1,
+                "output_tail": f"Candidate removed baseline CLI spec: {curr_path.name}",
+            }
         cmd = [
             sys.executable,
             str(linter_script),
@@ -208,16 +269,11 @@ def _run_cli_linter(
             "--current",
             str(curr_path),
         ]
-        proc = _run_cmd(cmd, cwd=worktree_dir)
+        proc = _run_cmd(cmd, cwd=worktree_dir, timeout=timeout)
         return _parse_linter_result(proc, command=" ".join(cmd))
 
     # Relative cli_spec_path (or auto-discovered spec) compared between baseline_ref and worktree
-    rel_spec = cli_spec_path
-    if not rel_spec:
-        for candidate_spec in AUTO_CLI_SPEC_CANDIDATES:
-            if (worktree_dir / candidate_spec).is_file():
-                rel_spec = candidate_spec
-                break
+    rel_spec = cli_spec_path or _discover_cli_spec(repo_root, worktree_dir, baseline_ref)
 
     if not rel_spec:
         return {
@@ -232,11 +288,20 @@ def _run_cli_linter(
         ["git", "show", f"{baseline_ref}:{rel_spec}"], cwd=repo_root
     )
     curr_file = worktree_dir / rel_spec
-    if base_show.returncode != 0 or not curr_file.is_file():
+    if base_show.returncode == 0 and not curr_file.is_file():
+        return {
+            "executed": True,
+            "passed": False,
+            "status": "CONTRACT_DELETED",
+            "drift": "STRUCTURAL_ADJUST",
+            "exit_code": 1,
+            "output_tail": f"Candidate deleted baseline CLI spec '{rel_spec}'",
+        }
+    if base_show.returncode != 0:
         return {
             "executed": False,
             "passed": True,
-            "status": "SKIPPED_MISSING_BASELINE_OR_CURRENT_SPEC",
+            "status": "SKIPPED_MISSING_BASELINE_SPEC",
             "drift": "NO_CHANGE",
             "exit_code": 0,
         }
@@ -254,7 +319,7 @@ def _run_cli_linter(
             "--current",
             str(curr_file),
         ]
-        proc = _run_cmd(cmd, cwd=worktree_dir)
+        proc = _run_cmd(cmd, cwd=worktree_dir, timeout=timeout)
         return _parse_linter_result(proc, command=f"lint_cli.py --baseline {baseline_ref}:{rel_spec} --current {rel_spec}")
 
 
@@ -347,11 +412,22 @@ def evaluate_candidate(
     cli_spec_path: Optional[str] = None,
     baseline_cli_spec: Optional[Path] = None,
     current_cli_spec: Optional[Path] = None,
+    timeout: int = 120,
 ) -> Dict[str, Any]:
     """Evaluates a single candidate branch with real test & linter execution."""
     root = repo_root or REPO_ROOT
 
-    chk = _run_cmd(["git", "rev-parse", "--verify", branch_name], cwd=root)
+    if not _is_safe_git_ref(branch_name) or not _is_safe_git_ref(baseline_ref):
+        return {
+            "branch": branch_name,
+            "contract_test_passed": False,
+            "cli_linter_passed": False,
+            "diff_lines": 999999,
+            "drift": "STRUCTURAL_ADJUST",
+            "error": "Invalid git ref: ref must not be empty, start with '-', or contain whitespace",
+        }
+
+    chk = _run_cmd(["git", "rev-parse", "--verify", "--end-of-options", branch_name], cwd=root)
     if chk.returncode != 0:
         return {
             "branch": branch_name,
@@ -381,7 +457,7 @@ def evaluate_candidate(
                 "error": f"Failed to create worktree: {_tail(wt_add.stderr)}",
             }
 
-        test_proc = _run_cmd(test_command, cwd=worktree_dir, shell=True)
+        test_proc = _run_cmd(test_command, cwd=worktree_dir, shell=True, timeout=timeout)
         contract_passed = test_proc.returncode == 0
 
         linter_result = _run_cli_linter(
@@ -392,6 +468,7 @@ def evaluate_candidate(
             cli_spec_path=cli_spec_path,
             baseline_cli_spec=baseline_cli_spec,
             current_cli_spec=current_cli_spec,
+            timeout=timeout,
         )
 
         complexity = _analyze_python_complexity(
@@ -528,6 +605,33 @@ def arbitrate(candidates: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+def _load_candidates_json(json_path: Path) -> List[Dict[str, Any]]:
+    """Loads and validates pre-evaluated candidate results from a JSON file."""
+    try:
+        raw_text = json_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"Failed to read JSON file '{json_path}': {exc}") from exc
+
+    try:
+        data = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in '{json_path}': {exc}") from exc
+
+    if not isinstance(data, list):
+        raise ValueError(f"Expected JSON array of candidates in '{json_path}', got {type(data).__name__}")
+
+    for idx, item in enumerate(data):
+        if not isinstance(item, dict):
+            raise ValueError(
+                f"Candidate entry at index {idx} in '{json_path}' must be an object, got {type(item).__name__}"
+            )
+        if not isinstance(item.get("branch"), str) or not item["branch"].strip():
+            raise ValueError(
+                f"Candidate entry at index {idx} in '{json_path}' is missing a valid string 'branch'"
+            )
+    return data
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Automated Arbiter & Arena for Competitive Spikes"
@@ -577,8 +681,11 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.json:
-        with open(args.json, "r", encoding="utf-8") as fp:
-            candidates = json.load(fp)
+        try:
+            candidates = _load_candidates_json(Path(args.json))
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
     elif args.candidates:
         branches = [b.strip() for b in args.candidates.split(",") if b.strip()]
         base_spec = Path(args.baseline_cli_spec) if args.baseline_cli_spec else None

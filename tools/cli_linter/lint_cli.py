@@ -135,14 +135,52 @@ def compare_output_schema(
     errors: List[str] = []
     warnings: List[str] = []
 
-    # Check type
+    if not isinstance(base_schema, dict) or not isinstance(curr_schema, dict):
+        errors.append(f"[{prefix}] output_schema must be a JSON object")
+        return errors, warnings
+
+    # Check type (including type removal)
     base_type = base_schema.get("type")
     curr_type = curr_schema.get("type")
+    if base_type and not curr_type:
+        errors.append(
+            f"[{prefix}] output_schema type removed (was '{base_type}')"
+        )
+        return errors, warnings
     if base_type and curr_type and base_type != curr_type:
         errors.append(
             f"[{prefix}] output_schema type changed from '{base_type}' to '{curr_type}'"
         )
         return errors, warnings
+
+    # Check required fields (removing required guarantee from output schema is breaking)
+    base_req = base_schema.get("required")
+    curr_req = curr_schema.get("required")
+    if isinstance(base_req, list) and base_req:
+        if not isinstance(curr_req, list):
+            errors.append(
+                f"[{prefix}] output_schema required constraint removed (was {base_req})"
+            )
+        else:
+            missing_req = [r for r in base_req if r not in curr_req]
+            if missing_req:
+                errors.append(
+                    f"[{prefix}] output_schema required field(s) removed: {missing_req}"
+                )
+
+    # Check array items recursively
+    if base_type == "array" and curr_type == "array":
+        base_items = base_schema.get("items")
+        curr_items = curr_schema.get("items")
+        if isinstance(base_items, dict):
+            if not isinstance(curr_items, dict):
+                errors.append(f"[{prefix}] output_schema array items removed")
+            else:
+                item_errs, item_warns = compare_output_schema(
+                    f"{prefix}[]", base_items, curr_items
+                )
+                errors.extend(item_errs)
+                warnings.extend(item_warns)
 
     base_props = base_schema.get("properties", {})
     curr_props = curr_schema.get("properties", {})
@@ -152,15 +190,17 @@ def compare_output_schema(
             errors.append(f"[{prefix}] output_schema property removed: '{prop_name}'")
         else:
             curr_prop = curr_props[prop_name]
-            # Check property type
-            bp_type = base_prop.get("type")
-            cp_type = curr_prop.get("type")
-            if bp_type and cp_type and bp_type != cp_type:
+            bp_type = base_prop.get("type") if isinstance(base_prop, dict) else None
+            cp_type = curr_prop.get("type") if isinstance(curr_prop, dict) else None
+            if bp_type and not cp_type:
+                errors.append(
+                    f"[{prefix}] output_schema property '{prop_name}' type removed (was '{bp_type}')"
+                )
+            elif bp_type and cp_type and bp_type != cp_type:
                 errors.append(
                     f"[{prefix}] output_schema property '{prop_name}' type changed from '{bp_type}' to '{cp_type}'"
                 )
-            # Recursive check if nested object
-            if bp_type == "object" and cp_type == "object":
+            elif bp_type in ("object", "array") and cp_type == bp_type:
                 nested_errs, nested_warns = compare_output_schema(
                     f"{prefix}.{prop_name}", base_prop, curr_prop
                 )
@@ -194,6 +234,40 @@ def compare_flags(
                 errors.append(
                     f"[{prefix}] Optional flag '{flag_name}' became required"
                 )
+            # Check flag type change or removal
+            base_type = base_flag.get("type")
+            curr_type = curr_flag.get("type")
+            if base_type and not curr_type:
+                errors.append(
+                    f"[{prefix}] Flag '{flag_name}' type removed (was '{base_type}')"
+                )
+            elif base_type and curr_type and base_type != curr_type:
+                errors.append(
+                    f"[{prefix}] Flag '{flag_name}' type changed from '{base_type}' to '{curr_type}'"
+                )
+            # Check flag enum change
+            base_enum = base_flag.get("enum")
+            curr_enum = curr_flag.get("enum")
+            if base_enum is None and curr_enum is not None:
+                errors.append(
+                    f"[{prefix}] Flag '{flag_name}' enum constraint added: {curr_enum}"
+                )
+            elif isinstance(base_enum, list):
+                if not isinstance(curr_enum, list):
+                    errors.append(
+                        f"[{prefix}] Flag '{flag_name}' enum constraint removed (was {base_enum})"
+                    )
+                else:
+                    removed_vals = [v for v in base_enum if v not in curr_enum]
+                    if removed_vals:
+                        errors.append(
+                            f"[{prefix}] Flag '{flag_name}' enum values removed: {removed_vals}"
+                        )
+                    added_vals = [v for v in curr_enum if v not in base_enum]
+                    if added_vals:
+                        warnings.append(
+                            f"[{prefix}] Flag '{flag_name}' enum values added: {added_vals} (Compatible)"
+                        )
             # Check default value change
             if base_flag.get("default") != curr_flag.get("default"):
                 warnings.append(
@@ -249,10 +323,24 @@ def main() -> int:
         return 2
 
     try:
-        baseline_spec = json.loads(baseline_path.read_text())
-        current_spec = json.loads(current_path.read_text())
+        baseline_spec = json.loads(baseline_path.read_text(encoding="utf-8"))
+        current_spec = json.loads(current_path.read_text(encoding="utf-8"))
     except Exception as e:
         print(f"[Error]: Failed to parse JSON specification: {e}", file=sys.stderr)
+        return 2
+
+    if not isinstance(baseline_spec, dict):
+        print(
+            f"[Error]: Baseline specification must be a JSON object, got {type(baseline_spec).__name__}",
+            file=sys.stderr,
+        )
+        return 2
+
+    if not isinstance(current_spec, dict):
+        print(
+            f"[Error]: Current specification must be a JSON object, got {type(current_spec).__name__}",
+            file=sys.stderr,
+        )
         return 2
 
     errors, warnings = compare_specs(baseline_spec, current_spec)

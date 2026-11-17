@@ -6,7 +6,7 @@ Our overarching goal is **Safe Velocity**: delivering verified, review-ready cha
    The source of truth lies in observable behavior. Lock the **Surface Contract** (CLI/API inputs, outputs, exit codes, error classifications, data boundaries) before expanding implementation.
 2. **Two-Stage Ambiguity Collapse**
    Collapse ambiguity in two explicit stages:
-   - *Stage 1 (Spec & Scope)*: Clarify goal, non-goals, surface contract, and acceptance criteria before coding.
+   - *Stage 1 (Problem Framing & Spec Collapse — Who / Why → What)*: Before jumping into solutions (`How`), clarify **for whom** (`Target Actor / Context of Use`), **why** (`Pain / JTBD / Desired Outcome`), and **Non-Goals** (`HCD` / `Double Diamond` Discover→Define), then lock the observable **Surface Contract** and acceptance criteria.
    - *Stage 2 (Execution)*: Resolve technical unknowns with a minimal local tracer spike rather than speculative up-front design.
 3. **Start Small, Expand Later (Small Slices → `PR_READY`)**
    Keep every change as a small, cohesive, reviewable slice targeting `PR_READY`. Do not aim for a complete architecture from the start.

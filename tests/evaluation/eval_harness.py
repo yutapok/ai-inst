@@ -23,6 +23,9 @@ from typing import Any, Dict, List, Optional
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST_PATH = REPO_ROOT / "graph" / "canonical_graph.json"
 
+sys.path.insert(0, str(REPO_ROOT / "tools" / "orchestrator"))
+import arbiter  # noqa: E402
+
 
 class TransitionRejectedError(Exception):
     """Raised when an illegal state transition is attempted."""
@@ -132,8 +135,13 @@ class StateGraphSimulator:
                 "reason": "Economy profile strictly suppresses subagents to preserve tokens and latency."
             }
 
-        # Anti-pattern check: Mutating shared workspace concurrently
-        if node_topology == "SINGLE_AGENT" and workspace_mode == "inherit":
+        # Anti-pattern check: Mutating shared workspace concurrently or bypassing branch isolation
+        require_isolated = (
+            node_topology == "SINGLE_AGENT"
+            or node_info.get("permission_level") == "WORKSPACE_MUTATE"
+            or node_info.get("arena_policy", {}).get("require_isolated_branches", False)
+        )
+        if require_isolated and workspace_mode == "inherit":
             raise SharedWorkspaceMutationError(
                 f"Cannot concurrently mutate shared workspace in state '{self.current_state}' "
                 f"without isolated branch workspaces."
@@ -189,23 +197,8 @@ class StateGraphSimulator:
 
     @staticmethod
     def arbitrate_tracer_spikes(candidates: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Automated Arbiter for competitive TRACER_BULLET spikes."""
-        valid_candidates = [c for c in candidates if c.get("contract_test_passed")]
-        if not valid_candidates:
-            return {"winner": None, "status": "ALL_FAILED", "reason": "No branch passed contract tests"}
-
-        # Sort key: 1. NO_CHANGE drift first, 2. lowest diff lines
-        def candidate_score(c):
-            drift_score = 0 if c.get("drift") == "NO_CHANGE" else 1
-            return (drift_score, c.get("diff_lines", 999999))
-
-        winner = min(valid_candidates, key=candidate_score)
-        return {
-            "winner": winner["branch"],
-            "status": "ARBITRATION_SUCCESS",
-            "diff_lines": winner["diff_lines"],
-            "drift": winner["drift"]
-        }
+        """Automated Arbiter for competitive TRACER_BULLET spikes (delegates to tools/orchestrator/arbiter.py)."""
+        return arbiter.arbitrate(candidates)
 
     @staticmethod
     def merge_review_findings(reviewer_reports: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -358,6 +351,14 @@ class EvaluationHarnessScenarios(unittest.TestCase):
         self.assertEqual(arbiter_decision["status"], "ARBITRATION_SUCCESS")
         self.assertEqual(arbiter_decision["winner"], "spike/in_memory_channel")
         self.assertEqual(arbiter_decision["drift"], "NO_CHANGE")
+        # 3. STRUCTURAL_ADJUST candidate must be disqualified even if contract_test_passed=True
+        structural_only = [
+            {"branch": "spike/structural_break", "contract_test_passed": True, "diff_lines": 5, "drift": "STRUCTURAL_ADJUST"}
+        ]
+        disqualified = StateGraphSimulator.arbitrate_tracer_spikes(structural_only)
+        self.assertEqual(disqualified["status"], "ALL_FAILED")
+        self.assertIsNone(disqualified["winner"])
+        self.assertIn("structural_adjust_drift", disqualified["floor_gate"]["excluded"][0]["reasons"])
 
     def test_scenario_8_specialist_review_merging(self):
         """Scenario 8 (Specialist Review Merging): Aggregates defects and routes back-edge."""
@@ -387,6 +388,11 @@ class EvaluationHarnessScenarios(unittest.TestCase):
         """Scenario 9 (Anti-Pattern Rejection): Prevents parallel mutations on shared workspace."""
         sim = StateGraphSimulator(profile="deep_parallel")
         sim.transition("TRACER_BULLET", condition="FACTS_ESTABLISHED")
+
+        # Attempting to fan-out with shared workspace (inherit) in TRACER_BULLET must be blocked
+        with self.assertRaises(SharedWorkspaceMutationError):
+            sim.dispatch_subagents(["tracer_spike_worker"], workspace_mode="inherit")
+
         sim.transition("TEST_FIRST", condition="CONTRACT_LOCKED")
 
         # Attempting to fan-out with shared workspace mutation in TEST_FIRST must be blocked

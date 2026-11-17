@@ -25,6 +25,7 @@ State Table:
     | PLAYBOOK / PHILOSOPHY | Scan 6 target docs for Pragmatic Programmer & Unix references | All 6 docs reference Pragmatic Programmer, Unix哲学, Tracer Bullets, Design by Contract |
     | PLAYBOOK / TRACER_STREAMS | 4 platform `tracer-bullet/SKILL.md` files | All 4 specify `stdout`/`stderr`/`stdin` + Human Reproducibility one-liner |
     | PLAYBOOK / TEST_FIRST_GWT | 4 platform `test-first/SKILL.md` files | All 4 specify Dual-Layer GWT Clarity, CLI Contract Execution & Encompassed Packages banners |
+    | PLAYBOOK / UX_PROBLEM_FRAMING | 4 platform `investigation/SKILL.md`, 4 `review/SKILL.md`, 6 target docs | All specify Who/Why framing (HCD/JTBD/PoV/HMW/Non-Goals) & Goal Drift Check |
 """
 
 import re
@@ -284,6 +285,38 @@ class PlaybookAndDagentContractTests(unittest.TestCase):
             "PLAYBOOK/TEST_FIRST_GWT",
             f"verify Dual-Layer GWT & Package Visibility in {len(test_first_skills)} test-first skills",
             f"verified={len(test_first_skills)}/{len(test_first_skills)} platforms",
+        )
+
+    def test_ux_problem_framing_in_investigation_and_review_skills(self):
+        """Verify UX/HCD Problem Framing (Who/Why before How) in investigation skills, docs, and Goal Drift Check in review skills."""
+        platforms = (".agent", ".antigravity", ".claude", ".codex")
+        investigation_skills = [
+            REPO_ROOT / p / "skills" / "investigation" / "SKILL.md" for p in platforms
+        ]
+        review_skills = [
+            REPO_ROOT / p / "skills" / "review" / "SKILL.md" for p in platforms
+        ]
+
+        for skill_path in investigation_skills:
+            self.assertTrue(skill_path.is_file(), f"Missing skill file: {skill_path}")
+            content = skill_path.read_text(encoding="utf-8")
+            for marker in ("Double Diamond", "ISO 9241-210", "JTBD", "PoV", "HMW", "Outcome", "Non-Goals"):
+                self.assertIn(marker, content, f"{skill_path} missing UX framing marker '{marker}'")
+
+        for skill_path in review_skills:
+            self.assertTrue(skill_path.is_file(), f"Missing skill file: {skill_path}")
+            content = skill_path.read_text(encoding="utf-8")
+            self.assertIn("Goal Drift Check", content, f"{skill_path} missing Goal Drift Check")
+
+        for doc in TARGET_DOCS:
+            content = doc.read_text(encoding="utf-8")
+            self.assertIn("Who", content, f"{doc.name} missing Who framing anchor")
+            self.assertIn("Why", content, f"{doc.name} missing Why framing anchor")
+
+        log_observation(
+            "PLAYBOOK/UX_PROBLEM_FRAMING",
+            f"verify UX Problem Framing in {len(investigation_skills)} investigation skills, {len(review_skills)} review skills, and {len(TARGET_DOCS)} docs",
+            f"verified=4/4 platforms + {len(TARGET_DOCS)}/{len(TARGET_DOCS)} docs",
         )
 
 
