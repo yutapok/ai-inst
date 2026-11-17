@@ -1,20 +1,35 @@
 #!/usr/bin/env python3
 """
-Integration tests for Canonical Graph Manifest (graph/canonical_graph.json).
+Why:
+    Ensure `graph/canonical_graph.json` (v3.0.0) is structurally sound, has no
+    unreachable nodes or dead ends, encodes v3 policies (Fresh-Context Review,
+    Arena, PR_READY, requirements feedback), and stays consistent with Mermaid
+    diagrams in `.codex/AGENTS.md` and `.antigravity/GEMINI.md`.
 
-Validates:
-1. Schema conformity (schema_version, nodes, edges, conditions).
-2. Reachability invariants (from entry node, all active nodes are reachable).
-3. Terminal & safety invariants (HUMAN_DECISION halts, no dead ends).
-4. Mermaid consistency with .codex/AGENTS.md and .antigravity/GEMINI.md.
+How:
+    Parse `canonical_graph.json` and run BFS reachability / reverse-BFS exit
+    checks plus regex extraction of `stateDiagram-v2` edges from platform docs,
+    emitting `[OBS]` lines with observed node/edge counts.
+
+State Table:
+    | State / Scenario | Input / Condition | Expected Observable Result |
+    |---|---|---|
+    | GRAPH / SCHEMA_AND_NODES | `canonical_graph.json` v3.0.0 | 9 expected nodes, 3 execution profiles, `REVIEW` isolated, `TRACER_BULLET` Arena enabled |
+    | GRAPH / EDGES_AND_V3_TRANSITIONS | `manifest["edges"]` | `>=14` valid edges, 1 `HALT` edge (`ARCHITECTURE -> HUMAN_DECISION`), 6 v3 feedback/PR edges present |
+    | GRAPH / REACHABILITY_AND_EXITS | BFS from `INVESTIGATION` & reverse-BFS from exits | All 9 nodes reachable from entry; all 9 nodes can reach `{HUMAN_DECISION, PRE_COMMIT_LEAK_REVIEW, PR_READY}` |
+    | GRAPH / MERMAID_SYNC | `stateDiagram-v2` in `AGENTS.md` & `GEMINI.md` | Every Mermaid edge exists in manifest; all 7 Core forward-chain edges present |
 """
 
 import json
 import os
 import re
+import sys
 import unittest
 from collections import deque
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from contract_test_utils import log_observation  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST_PATH = REPO_ROOT / "graph" / "canonical_graph.json"
@@ -97,6 +112,12 @@ class CanonicalGraphManifestTests(unittest.TestCase):
         self.assertTrue(arena_policy.get("enabled"))
         self.assertTrue(arena_policy.get("require_isolated_branches"))
 
+        log_observation(
+            "GRAPH/SCHEMA_AND_NODES",
+            "validate canonical_graph.json schema_version, profiles & 9 nodes",
+            f"schema_version={self.manifest.get('schema_version')}, nodes={len(nodes)}, profiles={sorted(profiles.keys())}",
+        )
+
     def test_edge_definitions_and_conditions(self):
         """Verify edge schema, valid node endpoints, and recognized types."""
         edges = self.manifest.get("edges", [])
@@ -129,6 +150,12 @@ class CanonicalGraphManifestTests(unittest.TestCase):
         }
         for triple in expected_v3_edges:
             self.assertIn(triple, edge_triples, f"Missing v3 edge: {triple}")
+
+        log_observation(
+            "GRAPH/EDGES_AND_V3_TRANSITIONS",
+            "validate canonical_graph.json edges, HALT & v3 feedback/PR edges",
+            f"total_edges={len(edges)}, halt_edges={len(halt_edges)}, v3_edges={len(expected_v3_edges)}/6 present",
+        )
 
     def test_graph_reachability_and_safety_invariants(self):
         """Verify reachability from entry node and path to exits."""
@@ -173,6 +200,12 @@ class CanonicalGraphManifestTests(unittest.TestCase):
             can_reach_exit,
             EXPECTED_NODES,
             f"Nodes unable to reach any exit gate: {EXPECTED_NODES - can_reach_exit}",
+        )
+
+        log_observation(
+            "GRAPH/REACHABILITY_AND_EXITS",
+            "BFS from INVESTIGATION & reverse-BFS from exit gates",
+            f"reachable_from_entry={len(visited)}/9, can_reach_exit={len(can_reach_exit)}/9",
         )
 
     def _extract_mermaid_edges(self, markdown_path: Path):
@@ -222,6 +255,12 @@ class CanonicalGraphManifestTests(unittest.TestCase):
                     mermaid_edges,
                     f"{doc_path.name} missing essential Core transition {src} --> {dst}",
                 )
+
+        log_observation(
+            "GRAPH/MERMAID_SYNC",
+            "compare stateDiagram-v2 edges in AGENTS.md & GEMINI.md vs canonical_graph.json",
+            "2/2 docs verified consistent with manifest edges & core chain",
+        )
 
 
 if __name__ == "__main__":

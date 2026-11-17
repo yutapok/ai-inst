@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
 """
-Unit and contract tests for tools/orchestrator/arbiter.py.
+Why:
+    Ensure `tools/orchestrator/arbiter.py` enforces the Floor Gate (excluding
+    contract-test failures, CLI linter failures, and `STRUCTURAL_ADJUST` drift)
+    and produces deterministic Arena comparison JSON ranked by KISS / diff size.
 
-Verifies:
-1. Real execution of test_command in isolated git worktrees.
-2. Real execution of tools/cli_linter/lint_cli.py against candidate specs.
-3. Floor Gate exclusion of contract-test failures and STRUCTURAL_ADJUST drift.
-4. Deterministic Arena comparison JSON output (KISS, diff, design_tradeoffs).
-5. CLI entrypoint behavior (--candidates, --json, --output, exit codes).
+How:
+    Create an isolated temporary git repository with 4 spike branches
+    (`spike/simple`, `spike/verbose`, `spike/broken-test`, `spike/broken-cli`),
+    run `arbiter.evaluate_candidate` and `arbiter.arbitrate`, test the CLI
+    `--json` entrypoint via subprocess, and emit `[OBS]` lines per state.
+
+State Table:
+    | State / Scenario | Input / Condition | Expected Observable Result |
+    |---|---|---|
+    | ARBITER / FLOOR_GATE_AND_ARENA | 4 branches (`simple`, `verbose`, `broken-test`, `broken-cli`) | `status=ARBITRATION_SUCCESS`, `winner=spike/simple`, 2 excluded by Floor Gate |
+    | ARBITER / MISSING_BRANCH | Non-existent branch `spike/does-not-exist` | `contract_test_passed=False`, `status=ALL_FAILED`, `winner=None` |
+    | ARBITER / CLI_JSON_EXIT_CODES | `arbiter.py --json` with passing vs all-failing payloads | Exit 0 + Arena JSON on pass; Exit 1 + `ALL_FAILED` on fail |
 """
 
 import json
@@ -20,6 +29,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 ARBITER_PATH = REPO_ROOT / "tools" / "orchestrator" / "arbiter.py"
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from contract_test_utils import log_observation  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "orchestrator"))
 import arbiter  # noqa: E402
@@ -202,6 +214,11 @@ class ArbiterIntegrationTests(unittest.TestCase):
         self.assertGreater(
             comparisons[0]["kiss"]["score"], comparisons[1]["kiss"]["score"]
         )
+        log_observation(
+            "ARBITER/FLOOR_GATE_AND_ARENA",
+            "arbiter.arbitrate([broken-test, broken-cli, verbose, simple])",
+            f"status={decision['status']}, winner={decision['winner']}, passed={len(decision['floor_gate']['passed'])}, excluded={len(excluded)}",
+        )
 
     def test_missing_branch_excluded_by_floor_gate(self):
         """Missing branch fails evaluation and is excluded by Floor Gate."""
@@ -216,6 +233,11 @@ class ArbiterIntegrationTests(unittest.TestCase):
         self.assertEqual(decision["status"], "ALL_FAILED")
         self.assertIsNone(decision["winner"])
         self.assertEqual(decision["floor_gate"]["excluded"][0]["branch"], "spike/does-not-exist")
+        log_observation(
+            "ARBITER/MISSING_BRANCH",
+            "arbiter.evaluate_candidate('spike/does-not-exist')",
+            f"contract_test_passed={res['contract_test_passed']}, status={decision['status']}, winner={decision['winner']}",
+        )
 
     def test_cli_json_mode_and_exit_codes(self):
         """CLI --json mode outputs Arena JSON with exit 0 on pass and exit 1 on ALL_FAILED."""
@@ -273,6 +295,11 @@ class ArbiterIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(fail_proc.returncode, 1)
         self.assertEqual(json.loads(fail_proc.stdout)["status"], "ALL_FAILED")
+        log_observation(
+            "ARBITER/CLI_JSON_EXIT_CODES",
+            "python3 tools/orchestrator/arbiter.py --json <pass|fail>",
+            f"pass_exit={proc.returncode} (winner={parsed['winner']}), fail_exit={fail_proc.returncode} (status=ALL_FAILED)",
+        )
 
 
 if __name__ == "__main__":
