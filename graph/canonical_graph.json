@@ -64,8 +64,9 @@
       "isolation_policy": {
         "fresh_context": true,
         "exclude_author_reasoning": true,
-        "allowed_inputs": ["git_diff", "contract_spec", "test_results"],
-        "description": "Fresh-Context Review: reviewers operate in an isolated context without author reasoning to prevent confirmation bias"
+        "allowed_inputs": ["git_diff", "contract_spec", "test_results", "problem_frame"],
+        "problem_frame_fields": ["who", "outcome", "non_goals"],
+        "description": "Fresh-Context Review: reviewers operate in an isolated context without author reasoning to prevent confirmation bias; Problem Frame (Who/Outcome/Non-Goals) is allowed to verify Goal Drift"
       },
       "description": "Fresh-Context adversarial self-critique (Devil's Advocate), YAGNI elimination, Negative Quota, and contract invariance"
     },

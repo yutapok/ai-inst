@@ -36,3 +36,6 @@ __pycache__/
 .agent/reports/
 .codex/reports/
 .claude/reports/
+
+# Local dagent runtime state
+.dagent/

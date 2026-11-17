@@ -19,6 +19,7 @@ All implementations in this phase must adhere to the following standards:
 
 1. **Investigation**
    - Investigate the current state of the relevant code and repository.
+   - Carry over or establish the **Problem Frame (Who / Outcome / Non-Goals)** consistent with `/investigate` (`.antigravity/workflows/investigate.md`).
    - Organize known facts and identify uncertainties.
    - *(Required skill: `.antigravity/skills/investigation/SKILL.md`)*
 
@@ -44,6 +45,12 @@ All implementations in this phase must adhere to the following standards:
 ```markdown
 # Mission
 [Brief objective of the task]
+
+# Problem Frame (Who / Outcome / Non-Goals)
+- **Target Actor & Context (Who)**: [誰が・どんな状況で使うか]
+- **Job & Pain (As-Is / JTBD)**: [片付けたい用事と現状の摩擦]
+- **Desired Outcome (Outcome / To-Be)**: [Output ではなく、誰の何がどう変われば成功か]
+- **Non-Goals**: [今回やらないこと・スコープ外]
 
 # Context / Current State
 [Current specifications and facts discovered during investigation]

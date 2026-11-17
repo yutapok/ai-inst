@@ -25,7 +25,7 @@ State Table:
     | PLAYBOOK / PHILOSOPHY | Scan 6 target docs for Pragmatic Programmer & Unix references | All 6 docs reference Pragmatic Programmer, Unix哲学, Tracer Bullets, Design by Contract |
     | PLAYBOOK / TRACER_STREAMS | 4 platform `tracer-bullet/SKILL.md` files | All 4 specify `stdout`/`stderr`/`stdin` + Human Reproducibility one-liner |
     | PLAYBOOK / TEST_FIRST_GWT | 4 platform `test-first/SKILL.md` files | All 4 specify Dual-Layer GWT Clarity, CLI Contract Execution & Encompassed Packages banners |
-    | PLAYBOOK / UX_PROBLEM_FRAMING | 4 platform `investigation/SKILL.md`, 4 `review/SKILL.md`, 6 target docs | All specify Who/Why framing (HCD/JTBD/PoV/HMW/Non-Goals) & Goal Drift Check |
+    | PLAYBOOK / UX_PROBLEM_FRAMING | 4 platform `investigation/SKILL.md`, 4 `review/SKILL.md`, 6 target docs | Intent/structure checks: Problem Frame (Who/Outcome/Non-Goals), Goal Drift Check, Stage 1 TaskStart gate & Lightweight Bypass |
 """
 
 import re
@@ -288,7 +288,7 @@ class PlaybookAndDagentContractTests(unittest.TestCase):
         )
 
     def test_ux_problem_framing_in_investigation_and_review_skills(self):
-        """Verify UX/HCD Problem Framing (Who/Why before How) in investigation skills, docs, and Goal Drift Check in review skills."""
+        """Verify intent- and structure-based UX Problem Framing, Goal Drift Check, Stage 1 TaskStart gate, and Lightweight Bypass."""
         platforms = (".agent", ".antigravity", ".claude", ".codex")
         investigation_skills = [
             REPO_ROOT / p / "skills" / "investigation" / "SKILL.md" for p in platforms
@@ -300,22 +300,82 @@ class PlaybookAndDagentContractTests(unittest.TestCase):
         for skill_path in investigation_skills:
             self.assertTrue(skill_path.is_file(), f"Missing skill file: {skill_path}")
             content = skill_path.read_text(encoding="utf-8")
-            for marker in ("Double Diamond", "ISO 9241-210", "JTBD", "PoV", "HMW", "Outcome", "Non-Goals"):
-                self.assertIn(marker, content, f"{skill_path} missing UX framing marker '{marker}'")
+            self.assertRegex(
+                content,
+                r"Stage\s*1.*Problem\s*Framing",
+                f"{skill_path} missing Stage 1 Problem Framing structure",
+            )
+            for component in ("Who", "Outcome", "Non-Goals"):
+                self.assertIn(
+                    component,
+                    content,
+                    f"{skill_path} missing Problem Frame component '{component}'",
+                )
+            self.assertIn(
+                "Lightweight Bypass",
+                content,
+                f"{skill_path} missing Lightweight Bypass rule",
+            )
+            self.assertIn(
+                "KNOWN_PATH_BUGFIX",
+                content,
+                f"{skill_path} missing KNOWN_PATH_BUGFIX bypass condition",
+            )
 
         for skill_path in review_skills:
             self.assertTrue(skill_path.is_file(), f"Missing skill file: {skill_path}")
             content = skill_path.read_text(encoding="utf-8")
             self.assertIn("Goal Drift Check", content, f"{skill_path} missing Goal Drift Check")
+            self.assertIn(
+                "Problem Frame Alignment",
+                content,
+                f"{skill_path} missing structured Problem Frame Alignment check",
+            )
+            self.assertIn(
+                "Non-Goals Boundary",
+                content,
+                f"{skill_path} missing structured Non-Goals Boundary check",
+            )
+            self.assertIn(
+                "REQUIREMENTS_DRIFT",
+                content,
+                f"{skill_path} missing REQUIREMENTS_DRIFT back-edge action",
+            )
 
+        platform_rule_docs = [doc for doc in TARGET_DOCS if doc.name != "README.md"]
         for doc in TARGET_DOCS:
             content = doc.read_text(encoding="utf-8")
-            self.assertIn("Who", content, f"{doc.name} missing Who framing anchor")
-            self.assertIn("Why", content, f"{doc.name} missing Why framing anchor")
+            self.assertRegex(
+                content,
+                r"TaskStart\[.*?\].*?-->\s*InvariantCheck",
+                f"{doc.name} missing TaskStart -> InvariantCheck prerequisite flow in Mermaid",
+            )
+            for anchor in ("Stage 1", "Who", "Outcome", "Non-Goals"):
+                self.assertIn(
+                    anchor,
+                    content,
+                    f"{doc.name} missing Problem Frame anchor '{anchor}'",
+                )
+
+        for doc in platform_rule_docs:
+            content = doc.read_text(encoding="utf-8")
+            self.assertRegex(
+                content,
+                re.compile(
+                    r"TaskStart.*Prerequisite.*Always-Active Core Invariants.*4 Playbook Modes",
+                    re.DOTALL,
+                ),
+                f"{doc.name} missing Stage 1 TaskStart prerequisite separation before Core Invariants & Playbook Modes",
+            )
+            self.assertIn(
+                "Lightweight Bypass",
+                content,
+                f"{doc.name} missing Lightweight Bypass in TaskStart gate",
+            )
 
         log_observation(
             "PLAYBOOK/UX_PROBLEM_FRAMING",
-            f"verify UX Problem Framing in {len(investigation_skills)} investigation skills, {len(review_skills)} review skills, and {len(TARGET_DOCS)} docs",
+            f"verify Problem Frame, Goal Drift Check, TaskStart gate & Lightweight Bypass across {len(investigation_skills)} investigation, {len(review_skills)} review skills, and {len(TARGET_DOCS)} docs",
             f"verified=4/4 platforms + {len(TARGET_DOCS)}/{len(TARGET_DOCS)} docs",
         )
 

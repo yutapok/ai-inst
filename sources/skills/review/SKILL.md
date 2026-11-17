@@ -13,7 +13,7 @@ description: Fresh-context isolated review and adversarial self-critique enforci
 
 - **独立コンテキスト原則**:
   - 重要な変更や PR 前のレビューは、実装スレッドの推論履歴を継承しない **Fresh-Context（独立したレビュー用サブエージェント／クリーンセッション）** で実施する。
-  - レビュアーに渡す入力は **「diff」「Surface Contract（仕様・テスト）」「実行結果ログ」のみ** とし、実装者の言い訳や途中思考は渡さない。
+  - レビュアーに渡す入力は **「diff」「Surface Contract（仕様・テスト）」「実行結果ログ」「Problem Frame（Who / Outcome / Non-Goals）」のみ** とし、実装者の言い訳や途中思考は渡さない。
 - **専門観点ファンアウト（リスクに応じて適用）**:
   - `concurrency_race_reviewer`: 競合状態・デッドロック・リソースリーク
   - `security_permission_reviewer`: 境界検証・認証認可・シークレット衛生
@@ -64,16 +64,19 @@ description: Fresh-context isolated review and adversarial self-critique enforci
 - **Review Context**: [FRESH_SUBAGENT | CLEAN_SESSION | SELF_FALLBACK]
 - **Contract & Security Health**: [PASS (Locked) | BREACH (Specify)]
 - **Implied ADR Disposition**: [NONE | DISCARD (<path>) | FORMALIZE_IN_ARCHITECTURE (<path>)]
+- **Goal Drift Check**:
+  - **Problem Frame Alignment (Who / Outcome)**: [ALIGNED | DRIFTED (<gap>)]
+  - **Non-Goals Boundary**: [RESPECTED | VIOLATED (<scope creep>)]
 - **Kill (削除・インライン化・Unslop候補 - 最低1点)**:
   1. `[file:line]`: [不要な抽象化/AI Slop/過剰テストの理由と削除提案]
   2. `[file:line]`: [冗長なコード/コメントの理由と削除提案]
 - **Fix (契約保護・セキュリティ・脆さ対策 - 0〜2点)**:
   - `[file:line]`: [エッジケース処理や境界防御の愚直な追加]
-- **Action**: [QUALITY_CLEARED | DEFECT_FOUND | REQUIREMENTS_DRIFT | CLEANUP_TRIGGERED]
+- **Action**: [QUALITY_CLEARED | DEFECT_FOUND | REQUIREMENTS_DRIFT | RETRY_INVESTIGATION | CLEANUP_TRIGGERED]
 ```
 
 > 遷移対応 (`canonical_graph.json`):
 > - `QUALITY_CLEARED` → `ARCHITECTURE`（品質クリア・設計ドリフト検証へ）
 > - `DEFECT_FOUND` → `TRACER_BULLET`（欠陥・契約違反の修正へ差し戻し）
-> - `REQUIREMENTS_DRIFT` → `INVESTIGATION`（要求の誤解・前提ギャップを調査へ還流）
+> - `REQUIREMENTS_DRIFT` / `RETRY_INVESTIGATION` → `INVESTIGATION`（Goal Drift・要求の誤解・前提ギャップを調査へ還流。`canonical_graph.json` 上の遷移条件 `REQUIREMENTS_DRIFT` に対応）
 > - `CLEANUP_TRIGGERED` → `DEAD_CODE_CLEANUP`（不要コード・Implied ADR 等の刈り取りへ）

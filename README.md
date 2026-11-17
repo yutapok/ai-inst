@@ -20,12 +20,12 @@ We provide tailored instructions and skill definitions for the leading agent pla
 2. **Safe Velocity & Surface Contract（安全と速度の両立・表面契約の先行固定）**:
    - 速さのために安全を削るのではなく、**Surface Contract**（CLI/API/境界の入出力・終了コード・エラー分類）を先に固定し、小粒スライスと決定論的テストで手戻りをなくすことで結果として速く安全に届けます。
 3. **Two-Stage Ambiguity Collapse（2段階の曖昧さ解消）**:
-   - Stage 1（`INVESTIGATION`）では解決策（`How`）より先に **Who（対象者・利用文脈）と Why（Pain / JTBD / Desired Outcome / Non-Goals）** を HCD / Double Diamond の観点で構造化してからゴール・境界・受入条件を確定し、Stage 2（`TRACER_BULLET`）では技術的未知を最小スパイクの局所E2E開通で解消します。推測で巨大な設計を書きません。
+   - 着手前の `TaskStart`（Stage 1 問題定義ゲート）で解決策（`How`）より先に **Who（対象者・利用文脈）と Why（Pain / JTBD / Desired Outcome / Non-Goals）** を構造化し（既知バグ修正・内部リファクタ・純テスト追加は **Lightweight Bypass** として1行確認で通過可）、Stage 2（`TRACER_BULLET`）で技術的未知を最小スパイクの局所E2E開通で解消します。推測で巨大な設計を書きません。
 4. **Core Invariants（絶対コアの純化）**:
    - どんなタスク・モデルでも破ってはならない不変条件を **「Surface / CLI契約（Contract Lock）」** と **「Drift判定（Drift Classification）」** の2点に純化し、常時作動のコアガードレールとします。
 5. **Playbook-Driven Modes（直列ステップから作戦モードへ）**:
    - 7つのスキルを硬直した直列 DAG で強制するのではなく、プロンプトやタスクの性質に応じて **4つの作戦モード（Playbook）** を自律選択し、コーディングタスクの終端ゴールを **`PR_READY`** へ導きます：
-     - `Mode: InvestigationOnly`（課題構造化・調査 / Stage 1: Who/Why フレーミング・コード変更なし・事実確定のみで即座に完了）
+     - `Mode: InvestigationOnly`（課題構造化・調査 / Read-Only: 事実確定・仮説分離・コード変更なしのみで即座に完了）
      - `Mode: TracerSpike`（新アーキテクチャ・技術検証 / Stage 2: 最小E2E開通・Surface Contract固定・必要ならコンペ）
      - `Mode: TDD_Expand`（機能実装・バグ修正 / Small Slice: テスト先行・状態カバレッジ/PBT不変条件保護）
      - `Mode: PreCommitCleanup`（仕上げ・PR準備: **Unslop** / 不要コード刈り取り & 漏洩検査 & **Fresh-Context Review** → **`PR_READY`**）
@@ -48,7 +48,7 @@ We provide tailored instructions and skill definitions for the leading agent pla
 
 ```mermaid
 flowchart TD
-    TaskStart["タスク着手<br/>(Two-Stage Ambiguity Collapse)"] --> InvariantCheck["【常時作動コア】<br/>① Surface / CLI契約の維持 (壊したら修正)<br/>② Drift判定 (STRUCTURALなら即停止)"]
+    TaskStart["TaskStart: Stage 1 問題定義ゲート<br/>(Who / Why / Outcome / Non-Goals before How)<br/>※既知バグ・内部リファクタ・純テスト追加は1行確認"] --> InvariantCheck["常時作動コア不変条件<br/>① Surface / CLI契約の維持 (壊したら修正)<br/>② Drift判定 (STRUCTURALなら即停止)"]
     
     InvariantCheck --> ModeSelect{"プロンプト / 意図から<br/>作戦モードを自律選択"}
     
