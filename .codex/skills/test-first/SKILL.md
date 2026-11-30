@@ -70,6 +70,36 @@ Move beyond mere line/branch coverage by combining three complementary mechanism
 
 ---
 
+## 2.5 Lightweight Formal Verification (2-Tier Extension)
+
+When risk-based triggers apply, extend Step 3 with a **2-Tier Lightweight Formal Verification** workflow that bridges design-level specs to executable code tests.
+
+### Trigger Conditions & Non-Goal
+- **Risk-Based Triggers**: Apply only to high-risk targets — concurrent/async state machines, protocol/orchestration transitions, irreversible mutations, or fail-closed authz/policy invariants. Skip for standard CRUD or stateless helpers.
+- **Non-Goal**: Full interactive theorem proving (Coq, Lean, Isabelle) is a **Non-Goal**. Keep all checks automated, bounded, and fast enough for local/CI loops.
+
+### 2-Tier Approach
+1. **Tier 1 — Model Checking & SMT Specification**:
+   - Model state transitions, concurrency interleavings, and safety/liveness invariants in **Quint / TLA+**, or encode policy/constraint satisfiability in **Z3 (SMT)** to catch design counterexamples before or alongside implementation.
+2. **Tier 2 — PBT Extension (Code-Level Bridge)**:
+   - Translate Tier 1 preconditions (`assume`), state invariants, and postconditions directly into executable **Assumption-based PBT** (`hypothesis` / `rapid`) and concurrency/async checks (`go test -race`, `pytest-asyncio`) against the real implementation.
+
+### Language & Tooling Mapping
+| Target / Layer | Primary Tools | Role in 2-Tier Verification |
+|---|---|---|
+| **Go** (Primary) | `pgregory.net/rapid`, `testing/quick`, `go test -race` | Tier 2 PBT invariants & race detection |
+| **Python** (Primary) | `hypothesis`, `pytest-asyncio`, `z3-solver` | Tier 2 PBT invariants, async leak checks & Tier 1 SMT |
+| **Quint / TLA+** (Spec) | `quint`, `tlc` / `apalache` | Tier 1 state-machine & protocol model checking |
+| **Z3** (SMT Solver) | `z3` / `z3-solver` | Tier 1 constraint, boundary & authz policy equivalence |
+| **Rust / TS** (Secondary) | Rust: `proptest`, `kani`, `loom`; TS: `fast-check` | Tier 1 bounded/concurrency checking & Tier 2 PBT |
+
+### Graceful Degradation
+If Tier 1 tooling (`quint`, `z3`, `kani`) is not installed in the environment or exceeds a bounded timeout/state space:
+- **Degrade down the ladder**: Tier 1 Model/SMT Check → Tier 2 Assumption-based PBT + race/async checks → Deterministic State-Coverage unit & contract tests.
+- **Never fail open**: Do not silently drop invariants; record the degraded verification tier and reason in the test output or verification report.
+
+---
+
 ## 3. Structure in Given / When / Then (GWT) Format & Package Visibility
 
 All test code must be structured so that a human reviewer or an AI agent can execute it mentally (desk debugging) without inspecting implementation details, while providing immediate visibility into which packages and components are encompassed.

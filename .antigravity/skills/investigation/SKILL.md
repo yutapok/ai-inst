@@ -117,6 +117,15 @@ Depending on the investigation mode, apply these specific techniques:
 - **Trust & Auth Boundaries**: Verify where authentication, authorization, and fail-closed checks are enforced.
 - **Sensitive Data Handling**: Search for hardcoded secrets, unencrypted logs, or insecure storage.
 
+### Lightweight Formal Verification Triage (Risk-Based)
+- **Trigger Conditions (Apply Only When High-Risk)**: Flag for lightweight formal verification when the blast radius involves:
+  - Concurrent or asynchronous state machines (race conditions, ordering, deadlocks, re-entrancy)
+  - Distributed/protocol transitions or multi-step workflow orchestration
+  - Irreversible state mutations (billing, destructive operations) or fail-closed security/authz policy invariants
+  - *(Skip for simple CRUD, UI/formatting, or stateless single-step scripts.)*
+- **Non-Goal**: Full interactive theorem proving (e.g., Coq, Lean, Isabelle) is explicitly a **Non-Goal**.
+- **Graceful Degradation**: If formal tools (`quint`, `z3`, etc.) are unavailable or time out, record the gap and route to Tier 2 Assumption-based PBT (`test-first`) and deterministic state-coverage tests rather than blocking.
+
 ---
 
 ## 9. Decide Next Action (Scoping the Slice)

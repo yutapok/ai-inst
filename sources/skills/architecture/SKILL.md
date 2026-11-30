@@ -51,3 +51,8 @@ An ADR must be structured as follows:
 - **Context**: The current challenge and the reasoning behind why the architecture needs to change.
 - **Decision**: The specific new boundaries, dependency rules, or technology choices.
 - **Consequences**: The resulting benefits, as well as the trade-offs (limitations) introduced.
+
+## 6. Lightweight Formal Verification & Drift Guardrails
+- **Risk-Based Trigger**: When a `STRUCTURAL_ADJUST` or high-risk boundary change involves concurrent state machines, protocol/orchestration transitions, or fail-closed security/authz invariants, pair the ADR/design with a **2-tier verification** plan (Tier 1: Quint/Z3 model or SMT check; Tier 2: Assumption-based PBT in Go/Python, or `proptest`/`kani`/`loom` in Rust).
+- **Non-Goal**: Full interactive theorem proving (Coq, Lean, Isabelle) is a **Non-Goal** and must not be introduced as a mandatory architecture gate.
+- **Graceful Degradation**: Absence or timeout of optional Tier 1 tools (`quint`, `z3`, etc.) must degrade gracefully to Tier 2 PBT and contract tests without blocking `NO_CHANGE` / `MINOR_UPDATE` slices, and must not trigger `STRUCTURAL_ADJUST` unless an observable boundary or Surface Contract is broken.

@@ -15,6 +15,7 @@ Rather than forcing all 7 skills sequentially for every trivial change, the agen
    - **`Mode: TracerSpike`** (新アーキテクチャ・技術検証 / Stage 2 Ambiguity Collapse): Minimal viable end-to-end implementation and Surface Contract locking (with parallel spike arbitration when needed).
    - **`Mode: TDD_Expand`** (機能実装・バグ修正 / Small Slice): Test-first expansion (Examples → Contracts → Invariants) and property-based invariant protection, followed by Fresh-Context Review.
    - **`Mode: PreCommitCleanup`** (仕上げ・PR準備): Post-implementation **Unslop** (dead code / bloat removal), secret/leak inspection, and **`PR_READY`** packet preparation.
+   - **Lightweight Formal Verification (High-Risk Only)**: For concurrent state machines, protocol transitions, or fail-closed security invariants, apply 2-tier verification (Tier 1: Quint/Z3; Tier 2: Go/Python PBT; full theorem proving is a Non-Goal) with graceful degradation to PBT/contract tests (`skills/{investigation,test-first,architecture}/SKILL.md`).
 
 ```mermaid
 flowchart TD
