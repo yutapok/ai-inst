@@ -215,6 +215,45 @@ class PlatformSyncTests(unittest.TestCase):
             f"scanned={len(targets)}, obsolete_refs=0",
         )
 
+    def test_four_platforms_include_lightweight_formal_verification_contract(self) -> None:
+        """Verify all 4 platforms include synced lightweight formal verification guidance."""
+        rule_files = [
+            REPO_ROOT / ".agent" / "rules.md",
+            REPO_ROOT / ".antigravity" / "ANTIGRAVITY.md",
+            REPO_ROOT / ".antigravity" / "GEMINI.md",
+            REPO_ROOT / ".claude" / "CLAUDE.md",
+            REPO_ROOT / ".codex" / "AGENTS.md",
+        ]
+        for path in rule_files:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(
+                "Lightweight Formal Verification",
+                text,
+                f"Missing Lightweight Formal Verification rule summary in {path}",
+            )
+
+        skill_markers = {
+            "investigation": ("Lightweight Formal Verification", "Non-Goal"),
+            "test-first": ("2.5 Lightweight Formal Verification", "Graceful Degradation"),
+            "architecture": ("Lightweight Formal Verification & Drift Guardrails", "Graceful Degradation"),
+        }
+        for pdir in (".agent", ".antigravity", ".claude", ".codex"):
+            for skill, markers in skill_markers.items():
+                skill_path = REPO_ROOT / pdir / "skills" / skill / "SKILL.md"
+                content = skill_path.read_text(encoding="utf-8")
+                for marker in markers:
+                    self.assertIn(
+                        marker,
+                        content,
+                        f"Missing '{marker}' in {skill_path}",
+                    )
+
+        log_observation(
+            "SYNC/FORMAL_VERIFICATION_CONTRACT",
+            "verify Lightweight Formal Verification markers across 5 rule files and 12 skill files",
+            "rules=5/5, skills=12/12",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

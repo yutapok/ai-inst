@@ -237,18 +237,40 @@ Current Read: [short status if needed]
 
 ## Verification
 
-Run the repository integration checks with:
+Run the repository integration checks, bounded model checker, and optional Quint check with:
 
 ```bash
+make check-sync
 make test
+make eval
+make check-quint   # optional; skips gracefully when quint CLI is not installed
 ```
 
 These checks verify that:
 
-- Core 7 skills are synchronized and present across `.agent`, `.antigravity`, `.claude`, and `.codex`
+- Core 7 skills and rules are synchronized (`33/33` files) across `.agent`, `.antigravity`, `.claude`, and `.codex`
 - Obsolete skills (`cli-contract`, `planner`, `report-observability`) are completely removed
-- The state transition graph in `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md` remains intact
+- The state transition graph in `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `graph/canonical_graph.qnt` stays in sync with `graph/canonical_graph.json`
 - CLI contracts, installation targets, and linter guardrails are fully enforced
+
+### Model-Checking Findings & Verified Preconditions
+
+The Python stdlib stateful bounded model checker ([`tools/model_checker/model_checker.py`](tools/model_checker/model_checker.py)) exhaustively explores `graph/canonical_graph.json` (`66` reachable states, `222` transitions at `max_depth=12` across `balanced`, `deep_parallel`, and `economy` profiles) and verifies 6 Safety and Liveness invariants with `0` violations:
+
+- `STRUCTURAL_ADJUST_HALT`, `TERMINAL_HALT`, `LEAK_REVIEW_PASS_THROUGH`, `PARALLEL_ISOLATION`, `FRESH_CONTEXT_ISOLATION`, and `DEADLOCK_FREEDOM`.
+
+Relaxed-guard and mutant self-verification tests ([`tests/integration/test_model_checker.py`](tests/integration/test_model_checker.py)) surfaced the following **critical preconditions and potential loophole candidates** (documented here without breaking changes to `graph/canonical_graph.json`):
+
+1. **`REVIEW --(CLEANUP_TRIGGERED)--> DEAD_CODE_CLEANUP` Shortcut Loophole**:
+   - **Finding**: `REVIEW` has a `SHORTCUT` edge directly to `DEAD_CODE_CLEANUP` that bypasses `ARCHITECTURE`. When the cleanup drift guard (`drift != "STRUCTURAL_ADJUST"`) is relaxed (`enforce_cleanup_drift_guard=False`), BFS produces a 3-step minimal counterexample violating `STRUCTURAL_ADJUST_HALT`:
+     `INIT -> INVESTIGATION --(SHORTCUT [AUDIT_ONLY])--> REVIEW --(SHORTCUT [CLEANUP_TRIGGERED])--> DEAD_CODE_CLEANUP (drift=STRUCTURAL_ADJUST)`
+   - **Required Precondition**: Agents and orchestrators MUST enforce `drift != "STRUCTURAL_ADJUST"` before taking `REVIEW -> DEAD_CODE_CLEANUP`; any `STRUCTURAL_ADJUST` drift must route through `ARCHITECTURE -> HUMAN_DECISION`.
+2. **Terminal Halt & Leak-Review Gate Preconditions**:
+   - `HUMAN_DECISION` must remain an absorbing terminal state (`halted=True`, no outgoing transitions).
+   - `PR_READY` must only be entered from `PRE_COMMIT_LEAK_REVIEW`, and `PR_READY` rework back-edges (`INVESTIGATION` / `TRACER_BULLET`) must reset `leak_review_passed=False` and clear prior drift.
+3. **Isolation Preconditions**:
+   - `SINGLE_AGENT`, `WORKSPACE_MUTATE`, and `arena_policy.require_isolated_branches=True` nodes must reject shared (`inherit`) workspace parallel dispatch (`PARALLEL_ISOLATION`).
+   - `REVIEW` (`fresh_context=True`, `exclude_author_reasoning=True`) must reject inherited author reasoning (`FRESH_CONTEXT_ISOLATION`).
 
 ## Optional Control Plane Integration (dagent)
 
