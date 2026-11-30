@@ -24,7 +24,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 MANIFEST_PATH = REPO_ROOT / "graph" / "canonical_graph.json"
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "orchestrator"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "model_checker"))
 import arbiter  # noqa: E402
+from model_checker import BoundedModelChecker, check_manifest, format_trace  # noqa: E402
 
 
 class TransitionRejectedError(Exception):
@@ -492,6 +494,33 @@ class EvaluationHarnessScenarios(unittest.TestCase):
         sim.transition("INVESTIGATION", condition="PR_REVIEW_CHANGES_REQUESTED")
         self.assertEqual(sim.current_state, "INVESTIGATION")
 
+    def test_scenario_14_exhaustive_bounded_model_checking(self):
+        """Scenario 14 (Bounded Model Checker): Exhaustively verifies Safety & Liveness invariants."""
+        report = check_manifest(MANIFEST_PATH, max_depth=12)
+        if not report.passed:
+            details = "\n".join(
+                f"{v.invariant}: {v.message}\n{format_trace(v.trace)}"
+                for v in report.violations
+            )
+            self.fail(f"Bounded model checking failed:\n{details}")
+
+        self.assertTrue(report.passed)
+        self.assertGreater(report.states_explored, 0)
+        self.assertEqual(
+            set(report.verified_invariants),
+            {
+                "STRUCTURAL_ADJUST_HALT",
+                "TERMINAL_HALT",
+                "LEAK_REVIEW_PASS_THROUGH",
+                "PARALLEL_ISOLATION",
+                "FRESH_CONTEXT_ISOLATION",
+                "DEADLOCK_FREEDOM",
+            },
+        )
+        for profile in ("economy", "balanced", "deep_parallel"):
+            self.assertIn(profile, report.profiles_checked)
+            self.assertEqual(report.goals_reached[profile], {"PR_READY", "HUMAN_DECISION"})
+
 
 def run_evaluation():
     suite = unittest.TestLoader().loadTestsFromTestCase(EvaluationHarnessScenarios)
@@ -499,7 +528,7 @@ def run_evaluation():
     result = runner.run(suite)
     if not result.wasSuccessful():
         sys.exit(1)
-    print("\n[SUCCESS] Deterministic Simulation Evaluation (13 Scenarios) completed with 0 violations.")
+    print(f"\n[SUCCESS] Deterministic Simulation & Bounded Model Checking Evaluation ({result.testsRun} Scenarios) completed with 0 violations.")
 
 
 if __name__ == "__main__":
