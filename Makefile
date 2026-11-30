@@ -1,4 +1,4 @@
-.PHONY: install install-codex install-home-codex install-home-codex-minimal install-home-codex-core help test eval sync check-sync install-antigravity install-home-antigravity install-claude install-home-claude
+.PHONY: install install-codex install-home-codex install-home-codex-minimal install-home-codex-core help test eval sync check-sync check-quint install-antigravity install-home-antigravity install-claude install-home-claude
 
 help:
 	@echo "Agentic Architecture Pattern - Antigravity, Claude Code & Codex Configurations"
@@ -8,6 +8,7 @@ help:
 	@echo "  make eval                                        - Runs deterministic state transition evaluation"
 	@echo "  make sync                                        - Generates 4-platform rules & Core 7 skills from single source"
 	@echo "  make check-sync                                  - Checks 4-platform rules & Core 7 skills for drift (Exit 1 on drift)"
+	@echo "  make check-quint                                 - Runs optional Quint typecheck & verify if quint is installed"
 	@echo "  make install              DEST=/path/to/project  - Installs default (.agent) configs (Core 7)"
 	@echo "  make install-antigravity  DEST=/path/to/project  - Installs Antigravity (.antigravity) configs"
 	@echo "  make install-home-antigravity                    - Installs Antigravity configs to Home (~/.gemini/config/ & ~/.gemini/antigravity-cli/)"
@@ -32,6 +33,14 @@ sync:
 
 check-sync:
 	@python3 tools/sync/sync_platforms.py --check
+
+check-quint:
+	@if command -v quint >/dev/null 2>&1; then \
+		quint typecheck graph/canonical_graph.qnt && \
+		quint verify --max-steps=10 --invariant=inv_all graph/canonical_graph.qnt; \
+	else \
+		echo "quint not installed; skipping optional Quint formal verification (install: npm i -g @informalsystems/quint)"; \
+	fi
 
 install:
 	@if [ -z "$(DEST)" ]; then \
